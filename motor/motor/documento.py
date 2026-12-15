@@ -86,22 +86,29 @@ def abrir_todos(pedido: Pedido) -> Iterator[pymupdf.Document]:
         yield abrir(caminho, pedido.senha(indice))
 
 
-def salvar(doc: pymupdf.Document, destino: str, senha: str = "", comprimir: bool = True) -> int:
+def salvar(doc: pymupdf.Document, destino: str, senha: str = "", comprimir: bool = True, rapido: bool = False) -> int:
     """Grava o PDF e devolve o tamanho em bytes.
 
-    Se o documento entrou com senha, sai com a mesma senha. Perder a protecao
-    numa operacao que o usuario pediu por outro motivo e mudanca silenciosa
-    de seguranca, e nao cabe ao programa decidir isso sozinho.
+    Se o documento entrou com senha, sai com a mesma senha. Em modo `rapido`
+    (usado em unioes grandes), evita `garbage=4` e `clean=True` que percorrem
+    todos os fluxos e travam maquinas com pouca memoria.
     """
     os.makedirs(os.path.dirname(os.path.abspath(destino)) or ".", exist_ok=True)
 
-    opcoes = {
-        "garbage": 4 if comprimir else 0,
-        "deflate": True,
-        "deflate_images": comprimir,
-        "deflate_fonts": comprimir,
-        "clean": comprimir,
-    }
+    if rapido:
+        opcoes = {
+            "garbage": 1,
+            "deflate": False,
+            "clean": False,
+        }
+    else:
+        opcoes = {
+            "garbage": 4 if comprimir else 0,
+            "deflate": True,
+            "deflate_images": comprimir,
+            "deflate_fonts": comprimir,
+            "clean": comprimir,
+        }
 
     if senha:
         opcoes.update(

@@ -67,7 +67,8 @@ def juntar(pedido: Pedido) -> Dict[str, Any]:
                     os.unlink(convertido)
 
         destino = pedido.saida or nome_com_sufixo(pedido.arquivos[0], "unido")
-        bytes_saida = salvar(saida, destino, pedido.senha(0))
+        soma_entradas = sum(os.path.getsize(a) for a in pedido.arquivos if os.path.exists(a))
+        bytes_saida = salvar(saida, destino, pedido.senha(0), rapido=soma_entradas > 40 * 1024 * 1024)
 
         # `salvar` ja deduplica os objetos repetidos e recomprime os fluxos,
         # sem tocar em nada do que esta desenhado. Juntar e onde isso mais

@@ -11,6 +11,7 @@ import { CODIGOS } from './ferramentas/codigos';
 import { CONVERTER } from './ferramentas/converter';
 import { CONFERENCIA } from './ferramentas/conferencia';
 import { EDITAR } from './ferramentas/editar';
+import { ESCURECER } from './ferramentas/escurecer';
 import { ETIQUETAS } from './ferramentas/etiquetas';
 import { GRAFICA } from './ferramentas/grafica';
 import { BOLETO } from './ferramentas/boleto';
@@ -43,6 +44,8 @@ export const ORDEM = [
   'marcas-de-corte',
   'cartao-de-visita',
   'etiquetas',
+  'criar-etiquetas-30',
+  'escurecer',
   'calibrar-impressao',
   'separar-por-tamanho',
   'padronizar-orientacao',
@@ -115,6 +118,7 @@ const CATALOGO = [
   ...GRAFICA,
   ...CARIMBO,
   ...ETIQUETAS,
+  ...ESCURECER,
   ...IMAGEM,
   ...CODIGOS,
   ...BOLETO,

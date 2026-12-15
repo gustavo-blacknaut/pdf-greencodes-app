@@ -26,6 +26,8 @@
 
 import { estaNoAplicativo, motorPython } from '../desktop';
 import { abortarSePreciso } from './guards';
+import { resolverParametrosEscurecer } from './operacoes/escurecer';
+import { pareceSerImagem } from './guards';
 import type { OutputFile, RunContext, RunResult } from './tipos';
 
 type Opcoes = Record<string, string | number | boolean>;
@@ -109,6 +111,23 @@ const NO_PYTHON: Record<string, Traducao> = {
     acao: 'inverter-cor',
     rotulo: 'Invertendo',
     opcoes: (o) => ({ dpi: numero(o.dpi, 150) }),
+  },
+
+  darken: {
+    acao: 'escurecer',
+    rotulo: 'Escurecendo PDF',
+    // Imagens vão direto para o motor nativo em Rust; PDFs passam pelo PyMuPDF (LUT em C).
+    aceita: (ctx) => ctx.files.length === 1 && !pareceSerImagem(ctx.files[0].name, ctx.files[0].type),
+    opcoes: (o) => {
+      const p = resolverParametrosEscurecer(o);
+      return {
+        intensidade: p.intensidade,
+        pontoPreto: p.pontoPreto,
+        protegerBranco: p.protegerBranco,
+        modo: p.modo,
+        dpi: p.dpi,
+      };
+    },
   },
 
   'black-tones': {

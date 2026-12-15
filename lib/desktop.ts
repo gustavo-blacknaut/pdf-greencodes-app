@@ -38,6 +38,7 @@ import type { Ajustes } from './impressao/ajustes';
 import { DPI_MAXIMO, type Montagem, type Orientacao } from './impressao/folha';
 import type { BordaDaImpressora } from './impressao/layout';
 import { enviarEmFluxo } from './impressao/envio';
+import { imprimirNativoNoMotor, podeUsarImpressaoNativa } from './impressao/nativa';
 
 export type ArquivoDoSistema = { nome: string; bytes: ArrayBuffer };
 
@@ -124,6 +125,10 @@ export type OpcoesImpressao = {
   marcasCorte?: boolean;
   /** Os alvos de alinhamento de chapa. Só servem em impressão de mais de uma cor. */
   marcasRegistro?: boolean;
+  /** Subconjunto de páginas (estilo Adobe): todas, ímpares ou pares. */
+  subconjunto?: 'todas' | 'impares' | 'pares';
+  /** Imprime de trás para frente. */
+  inverterOrdem?: boolean;
   /** Grava num arquivo em vez de mandar para o papel, quando a impressora é virtual. */
   arquivo?: string;
   /**
@@ -578,6 +583,14 @@ export async function imprimirArquivo(
   onAguardandoDriver?: () => void,
 ): Promise<ResultadoSalvar> {
   if (estaNoAplicativo()) {
+    const m = montagemDe(opcoes);
+    if (podeUsarImpressaoNativa(m)) {
+      const rapido = await imprimirNativoNoMotor({
+        nome, blob, opcoes, montagem: m, invoke, enviarBytes, ouvir, onProgresso, onAguardandoDriver,
+      });
+      if (rapido) return rapido;
+    }
+
     const { prepararParaImpressao } = await import('./pdf/impressao');
     const continuo = opcoes?.envioContinuo !== false && !opcoes?.usarDialogo && !opcoes?.arquivo
       && (opcoes?.copias ?? 1) === 1 && !/pdf|xps|onenote/i.test(opcoes?.impressora ?? '');
@@ -723,6 +736,23 @@ export async function lerUso(): Promise<Uso | null> {
 
 export async function zerarUso(): Promise<Uso | null> {
   return pedir<Uso>('uso_zerar');
+}
+
+/** Escurece uma imagem em Rust multi-thread (muito mais rápido que Canvas JS). */
+export async function escurecerImagemNativa(
+  bytes: ArrayBuffer,
+  opcoes: { intensidade: number; pontoPreto: number; protegerBranco: boolean; modo: string; formato: string; qualidade: number },
+): Promise<ArrayBuffer | null> {
+  if (!estaNoAplicativo()) return null;
+  const resposta = await enviarBytes<unknown>('escurecer_imagem_nativa', bytes, {
+    intensidade: String(opcoes.intensidade),
+    'ponto-preto': String(opcoes.pontoPreto),
+    'proteger-branco': opcoes.protegerBranco ? '1' : '0',
+    modo: opcoes.modo,
+    formato: opcoes.formato,
+    qualidade: String(opcoes.qualidade),
+  });
+  return resposta ? comoBytes(resposta) : null;
 }
 
 export const integracaoDoSistema = {

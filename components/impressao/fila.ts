@@ -22,8 +22,10 @@ export const OPCOES_PADRAO: OpcoesImpressao = {
   paisagem: false,
   duplex: 'simplex',
   papel: 'A4',
-  dpi: 600,
+  dpi: 300,
   envioContinuo: true,
+  subconjunto: 'todas',
+  inverterOrdem: false,
 };
 
 /** Uma grade picotada não pode herdar a escala ou o deslocamento da última foto. */
@@ -69,7 +71,7 @@ export function lerOpcoesSalvas(): OpcoesImpressao {
     const bruto = localStorage.getItem(CHAVE_DAS_OPCOES);
     const salvas = bruto ? JSON.parse(bruto) : null;
     return salvas && typeof salvas === 'object' && !Array.isArray(salvas)
-      ? { ...OPCOES_PADRAO, ...salvas, dpi: 600, colorido: true }
+      ? { ...OPCOES_PADRAO, ...salvas, dpi: salvas.dpi === 150 || salvas.dpi === 600 ? salvas.dpi : 300, colorido: true }
       : { ...OPCOES_PADRAO };
   } catch {
     return OPCOES_PADRAO;

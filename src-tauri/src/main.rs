@@ -3,8 +3,10 @@
 
 mod arquivos;
 mod bandeja;
+mod imagem_nativa;
 mod impressao;
 mod motor;
+mod pdf_nativo;
 mod permitidos;
 mod processos;
 mod resultados;
@@ -495,7 +497,45 @@ fn conferir_pedido(app: &AppHandle, pedido: &Value) -> Result<(), String> {
 #[tauri::command]
 async fn motor_executar(app: AppHandle, acao: String, pedido: Value) -> Result<Value, String> {
     conferir_pedido(&app, &pedido)?;
-    em_segundo_plano(move || app.state::<Motor>().executar(&app, &acao, pedido)).await?
+    em_segundo_plano(move || {
+        if let Some(nativo) = pdf_nativo::tentar_executar(&app, &acao, &pedido)? {
+            return Ok(nativo);
+        }
+        app.state::<Motor>().executar(&app, &acao, pedido)
+    })
+    .await?
+}
+
+/// Escurece uma imagem em Rust (multi-thread com rayon), muito mais rapido que
+/// percorrer pixels no JavaScript.
+#[tauri::command]
+async fn escurecer_imagem_nativa(pedido: Request<'_>) -> Result<Response, String> {
+    let bytes = corpo(&pedido)?;
+    let intensidade = cabecalho(&pedido, "intensidade")
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(55.0);
+    let ponto_preto = cabecalho(&pedido, "ponto-preto")
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(15.0);
+    let proteger_branco = cabecalho(&pedido, "proteger-branco").as_deref() != Some("0");
+    let modo = cabecalho(&pedido, "modo").unwrap_or_else(|| "cor".into());
+    let formato = cabecalho(&pedido, "formato").unwrap_or_else(|| "jpeg".into());
+    let qualidade = cabecalho(&pedido, "qualidade")
+        .and_then(|v| v.parse::<u8>().ok())
+        .unwrap_or(92);
+
+    em_segundo_plano(move || {
+        let opcoes = imagem_nativa::OpcoesEscurecer {
+            intensidade,
+            ponto_preto,
+            proteger_branco,
+            modo,
+            formato,
+            qualidade,
+        };
+        imagem_nativa::escurecer_bytes(&bytes, &opcoes).map(Response::new)
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -649,6 +689,46 @@ async fn impressao_pagina(app: AppHandle, pedido: Request<'_>) -> Result<Value, 
         .ok_or("faltou o numero da folha")?;
     em_segundo_plano(move || app.state::<Sessoes>().pagina(&id, indice, bytes)).await??;
     Ok(json!({ "ok": true }))
+}
+
+/// Renderiza o PDF inteiro direto em C++ (PyMuPDF) dentro da pasta da sessao
+/// de impressao, sem passar folha por folha pelo canvas do navegador.
+#[tauri::command]
+async fn impressao_renderizar_pdf(app: AppHandle, pedido: Request<'_>) -> Result<Value, String> {
+    let bytes = corpo(&pedido)?;
+    let id = cabecalho(&pedido, "sessao").ok_or("faltou a sessao de impressao")?;
+    let papel = cabecalho(&pedido, "papel").unwrap_or_else(|| "A4".into());
+    let dpi: u32 = cabecalho(&pedido, "dpi").and_then(|v| v.parse().ok()).unwrap_or(300);
+    let orientacao = cabecalho(&pedido, "orientacao").unwrap_or_else(|| "auto".into());
+    let escala = cabecalho(&pedido, "escala").unwrap_or_else(|| "pagina".into());
+    let escala_porcento: f64 = cabecalho(&pedido, "escala-porcento").and_then(|v| v.parse().ok()).unwrap_or(100.0);
+    let colorido = cabecalho(&pedido, "colorido").as_deref() != Some("0");
+    let subconjunto = cabecalho(&pedido, "subconjunto").unwrap_or_else(|| "todas".into());
+    let inverter = cabecalho(&pedido, "inverter").as_deref() == Some("1");
+
+    em_segundo_plano(move || {
+        let pasta = app.state::<Sessoes>().pasta_de(&id)?;
+        let entrada = pasta.join("entrada.pdf");
+        std::fs::write(&entrada, &bytes).map_err(|e| format!("nao consegui gravar PDF para impressao: {e}"))?;
+        let req = json!({
+            "arquivos": [entrada.to_string_lossy()],
+            "opcoes": {
+                "pastaSaida": pasta.to_string_lossy(),
+                "papel": papel,
+                "dpi": dpi,
+                "orientacao": orientacao,
+                "escala": escala,
+                "escalaPorcento": escala_porcento,
+                "colorido": colorido,
+                "subconjunto": subconjunto,
+                "inverterOrdem": inverter,
+            },
+        });
+        let res = app.state::<Motor>().executar(&app, "renderizar-impressao", req);
+        let _ = std::fs::remove_file(&entrada);
+        res
+    })
+    .await?
 }
 
 /// Manda para a impressora. Pode abrir a janela do driver antes, e o spooler
@@ -919,6 +999,7 @@ fn main() {
             revelar,
             abrir_pasta_dos_resultados,
             motor_executar,
+            escurecer_imagem_nativa,
             motor_cancelar,
             motor_pasta_temporaria,
             motor_gravar_entrada,
@@ -931,6 +1012,7 @@ fn main() {
             preferencias_da_impressora,
             impressao_preparar,
             impressao_pagina,
+            impressao_renderizar_pdf,
             impressao_enviar,
             impressao_descartar,
             uso_registrar,

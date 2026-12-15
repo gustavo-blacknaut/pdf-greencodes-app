@@ -93,6 +93,7 @@ export function RecorteDaImagem({
   const [lendo, setLendo] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [expandido, setExpandido] = useState(false);
   const centroDoZoom = useRef<{ x: number; y: number } | null>(null);
 
   const tela = useRef<HTMLCanvasElement | null>(null);
@@ -199,8 +200,9 @@ export function RecorteDaImagem({
     if (!alvo) return;
     const medirEspaco = () =>
       setEspaco((atual) => {
-        const largura = alvo.getBoundingClientRect().width - 32;
-        const altura = Math.max(240, window.innerHeight * 0.62);
+        const largura = Math.max(320, alvo.getBoundingClientRect().width - 24);
+        const fracao = expandido ? 0.86 : 0.74;
+        const altura = Math.max(expandido ? 560 : 460, Math.round(window.innerHeight * fracao));
         return atual.largura === largura && atual.altura === altura ? atual : { largura, altura };
       });
 
@@ -217,14 +219,12 @@ export function RecorteDaImagem({
       observador.disconnect();
       window.removeEventListener('resize', medirEspaco);
     };
-  }, [arquivo?.id]);
+  }, [arquivo?.id, expandido]);
 
-  /** O tamanho com que a imagem aparece, cabendo inteira no espaço. */
+  /** O tamanho com que a imagem aparece, cabendo inteira no espaço (amplia pequenas até 8×). */
   const naTela = useMemo(() => {
     if (!medida || espaco.largura === 0) return null;
-    // Até o dobro para imagem pequena: menos que isso vira selo de correio na
-    // tela, e marcar um pedaço de um selo não dá.
-    const fator = Math.min(Math.max(1, espaco.largura) / medida.largura, (espaco.altura - 32) / medida.altura, 2) * zoom / 100;
+    const fator = Math.min(Math.max(1, espaco.largura) / medida.largura, (espaco.altura - 24) / medida.altura, 8) * zoom / 100;
     return { largura: medida.largura * fator, altura: medida.altura * fator };
   }, [medida, espaco, zoom]);
 
@@ -402,11 +402,15 @@ export function RecorteDaImagem({
           <ZoomIn className="h-4 w-4" />
         </button>
         <output className="w-12 text-xs tabular-nums">{zoom}%</output>
-        <button type="button" onClick={() => mudarZoom(100)} className="btn-ghost px-3 py-2 text-xs">Ajustar à tela</button>
-        <span className="text-xs text-muted">Use as barras de rolagem para explorar a imagem ampliada.</span>
+        <button type="button" onClick={() => mudarZoom(100)} className="btn-ghost px-2.5 py-1.5 text-xs">Ajustar</button>
+        <button type="button" onClick={() => mudarZoom(200)} className="btn-ghost px-2.5 py-1.5 text-xs">200%</button>
+        <button type="button" onClick={() => mudarZoom(400)} className="btn-ghost px-2.5 py-1.5 text-xs">400%</button>
+        <button type="button" onClick={() => setExpandido((v) => !v)} className="btn-ghost ml-auto px-2.5 py-1.5 text-xs">
+          <Maximize2 className="h-3.5 w-3.5" /> {expandido ? 'Altura normal' : 'Ampliar área'}
+        </button>
       </fieldset>
       <div className="rounded-xl border border-line bg-elevated p-2 shadow-inner">
-        <div ref={espacoRef} className="overflow-auto overscroll-contain" style={{ height: espaco.altura || 240 }} tabIndex={0} aria-label="Área de recorte com rolagem">
+        <div ref={espacoRef} className="overflow-auto overscroll-contain" style={{ height: espaco.altura || 460 }} tabIndex={0} aria-label="Área de recorte com rolagem">
         <div className="flex items-center justify-center p-3" style={{ width: naTela ? Math.max(espaco.largura + 16, naTela.largura + 24) : '100%', minHeight: '100%', height: naTela ? naTela.altura + 24 : 240 }}>
         <div
           ref={area}
@@ -454,7 +458,7 @@ export function RecorteDaImagem({
                   <span
                     key={alca}
                     role="presentation"
-                    className={cx('absolute h-3.5 w-3.5 rounded-sm border-2 border-white bg-black/70', classe)}
+                    className={cx('absolute h-4 w-4 rounded-sm border-2 border-white bg-black/80 shadow', classe)}
                     style={{ cursor }}
                     onPointerDown={(e) => comecar(e, 'alca', alca)}
                     onPointerMove={arrastar}

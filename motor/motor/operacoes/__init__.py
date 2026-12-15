@@ -10,6 +10,7 @@ from .cmyk import rgb_para_cmyk
 from .converter import extrair_imagens, imagem_para_pdf, pdf_para_imagem
 from .cores import inverter_cor, tons_de_cinza, tons_de_preto
 from .desenhar import desenhar
+from .escurecer import escurecer_pdf
 from .fotos import folha_de_fotos, formatos
 from .informar import informar
 from .informacoes import informacoes_pdf
@@ -27,6 +28,7 @@ from .organizar import (
 )
 from .otimizar import comprimir, reparar
 from .pagina import cortar, dividir_paginas, livreto, redimensionar, varias_por_folha
+from .renderizar_impressao import renderizar_impressao
 from .seguranca import desbloquear, proteger
 
 ACOES = {
@@ -37,6 +39,8 @@ ACOES = {
     "formatos": formatos,
     "folha-de-fotos": folha_de_fotos,
     "desenhar": desenhar,
+    "escurecer": escurecer_pdf,
+    "renderizar-impressao": renderizar_impressao,
     "comprimir": comprimir,
     "reparar": reparar,
     "juntar": juntar,

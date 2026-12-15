@@ -9,9 +9,11 @@ it('uma nova sessão não herda preto e branco da impressão anterior', () => {
   expect(lerOpcoesSalvas().colorido).toBe(true);
 });
 
-it('impressões antigas não restauram 150 ou 300 DPI como padrão', () => {
+it('usa 300 DPI rápido por padrão e respeita 150 ou 600 quando escolhido', () => {
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ dpi: 150, impressora: 'Teste', papel: 'Letter' }) });
-  expect(lerOpcoesSalvas()).toMatchObject({ dpi: 600, impressora: 'Teste', papel: 'Letter' });
+  expect(lerOpcoesSalvas()).toMatchObject({ dpi: 150, impressora: 'Teste', papel: 'Letter', colorido: true });
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ impressora: 'Teste', papel: 'Letter' }) });
+  expect(lerOpcoesSalvas()).toMatchObject({ dpi: 300, impressora: 'Teste', papel: 'Letter', colorido: true });
 });
 
 it('produz os lotes sob demanda e preserva a ordem e as medidas das páginas', async () => {

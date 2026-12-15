@@ -21,7 +21,8 @@ import { useMiniaturas } from './useMiniaturas';
 import { ErroDaFerramenta } from './ErroDaFerramenta';
 import { FilaDeArquivos, type ArquivoNaFila } from './FilaDeArquivos';
 import { OptionField } from './OptionField';
-import { QuantidadesEtiquetas } from './QuantidadesEtiquetas';
+import { PainelEtiquetas } from './EtiquetaEditor';
+import { CriadorEtiquetas30 } from './CriadorEtiquetas30';
 import { PageBoard } from './PageBoard';
 import { useSeletorDeArquivos } from './useSeletorDeArquivos';
 import { PdfEditor } from './PdfEditor';
@@ -582,7 +583,7 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
     <div
       className={cx(
         'mx-auto px-4 pb-8 sm:px-6',
-        (tool.board || tool.editor) && phase !== 'done' ? 'max-w-6xl' : 'max-w-5xl',
+        (tool.board || tool.editor || tool.operation === 'create-labels-30') && phase !== 'done' ? 'max-w-6xl' : 'max-w-5xl',
       )}
     >
       <header className={cx('pb-8', noApp ? 'pt-6' : 'pt-10 sm:pt-14')}>
@@ -716,13 +717,16 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
             'grid min-w-0 gap-5 lg:items-start',
             // Sem coluna de arquivos, a de opcoes ocupa a largura toda em vez
             // de ficar espremida ao lado de um vazio.
-            tool.semArquivo ? 'mx-auto max-w-2xl' : 'lg:grid-cols-[1.15fr_1fr]',
+            tool.semArquivo && tool.operation !== 'create-labels-30' ? 'mx-auto max-w-2xl' : tool.operation === 'create-labels-30' ? 'grid-cols-1' : 'lg:grid-cols-[1.15fr_1fr]',
           )}
         >
           {/* Marcar a área com o mouse toma o lugar da fila: a imagem inteira
               na tela é o que a pessoa precisa ver, e o nome do arquivo cabe
               na tirinha de baixo. */}
-          {tool.recorte && ready.length > 0 ? (
+          {tool.operation === 'create-labels-30' ? (
+            <CriadorEtiquetas30 disabled={phase === 'running'}
+              onChangeJson={(json) => setOptions((current) => ({ ...current, etiquetasJson: json }))} />
+          ) : tool.recorte && ready.length > 0 ? (
             <RecorteDaImagem
               arquivos={ready.map((item) => item.data!)}
               recortes={recortesMarcados}
@@ -751,7 +755,7 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
 
           {/* Opções + ação */}
           <div className="card min-w-0 space-y-5 p-4 sm:p-5 lg:sticky lg:top-24">
-            {tool.operation === 'labels' && <QuantidadesEtiquetas arquivos={ready.map((item) => item.data!)}
+            {tool.operation === 'labels' && <PainelEtiquetas arquivos={ready.map((item) => item.data!)}
               opcoes={options} disabled={phase === 'running'}
               onChange={(key, value) => setOptions((current) => ({ ...current, [key]: value }))} />}
             {visibleFields.length > 0 ? (

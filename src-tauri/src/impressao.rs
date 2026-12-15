@@ -150,6 +150,10 @@ impl Sessoes {
         }
     }
 
+    pub fn pasta_de(&self, id: &str) -> Result<PathBuf, String> {
+        self.pasta(id)
+    }
+
     fn pasta(&self, id: &str) -> Result<PathBuf, String> {
         self.abertas
             .lock()

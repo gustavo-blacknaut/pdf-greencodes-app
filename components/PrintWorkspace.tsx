@@ -735,6 +735,7 @@ export function PrintWorkspace() {
             imprimindo={imprimindo}
             preparando={preparando || aguardandoSenha}
             aviso={aviso}
+            paginaAtual={pagina}
             onMudar={mudar}
             onIntervalo={setIntervalo}
             onPorFolha={(quantidade) => {

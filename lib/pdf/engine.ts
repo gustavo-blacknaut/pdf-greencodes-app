@@ -35,6 +35,8 @@ import { crop, edit, flatten, headerFooter, pageNumbers, resize, watermark } fro
 import { protect, setMetadata, stripMetadata, unlock } from './operacoes/seguranca';
 import { cropMarks, mirror, repeatPages, sequentialNumbering } from './operacoes/grafica';
 import { businessCards, labels } from './operacoes/etiquetas';
+import { createLabels30 } from './operacoes/etiquetas30';
+import { darkenDocument } from './operacoes/escurecer';
 import { informacoesPdf, preflight } from './operacoes/verificar';
 import { boletoParaImpressao, readBoleto } from './operacoes/boleto';
 import { compressImage, convertImage, cropImage, enhanceImage, heicToImage, resizeImage } from './operacoes/imagem';
@@ -118,6 +120,8 @@ export const OPERATIONS = {
   'crop-marks': cropMarks,
   'business-cards': businessCards,
   labels,
+  'create-labels-30': createLabels30,
+  darken: darkenDocument,
   'sequential-numbering': sequentialNumbering,
   mirror,
   'repeat-pages': repeatPages,

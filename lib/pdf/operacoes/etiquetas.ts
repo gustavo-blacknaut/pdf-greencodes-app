@@ -127,6 +127,31 @@ export const CALIBRACAO_6093 = {
  * e corta o que passar. A 300 DPI, porque cartão sai da guilhotina para a mão
  * de alguém — a 150 a trama aparece.
  */
+function detectarCorBordasCanvas(canvas: HTMLCanvasElement): string {
+  const ctx = canvas.getContext('2d');
+  if (!ctx || canvas.width === 0 || canvas.height === 0) return '#ffffff';
+  const w = Math.min(canvas.width, 160);
+  const h = Math.min(canvas.height, 160);
+  const tmp = document.createElement('canvas');
+  tmp.width = w;
+  tmp.height = h;
+  const tctx = tmp.getContext('2d');
+  if (!tctx) return '#ffffff';
+  tctx.drawImage(canvas, 0, 0, w, h);
+  const data = tctx.getImageData(0, 0, w, h).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  const somar = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    if (data[i + 3] < 20) return;
+    r += data[i]; g += data[i + 1]; b += data[i + 2]; n += 1;
+  };
+  for (let x = 0; x < w; x += 2) { somar(x, 0); somar(x, h - 1); }
+  for (let y = 1; y < h - 1; y += 2) { somar(0, y); somar(w - 1, y); }
+  if (n === 0) return '#ffffff';
+  const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
 async function arteDaImagem(
   imagem: RunContext['files'][number],
   itemL: number,
@@ -139,20 +164,82 @@ async function arteDaImagem(
     new Blob([imagem.bytes], { type: imagem.type || 'image/jpeg' }),
   );
   const canvas = document.createElement('canvas');
+  const recorteCanvas = document.createElement('canvas');
   try {
-    await desenharPaginaDeImagem(
-      out,
-      canvas,
-      bitmap,
-      { largura: itemL, altura: itemA, seguirImagem: false },
-      0,
-      (String(opcoes.ajusteDaImagem ?? 'proporcao') as Ajuste),
-      300,
-    );
+    // 1. Aplica recorte interativo da etiqueta, se definido para este arquivo.
+    let sx = 0, sy = 0, sw = bitmap.width, sh = bitmap.height;
+    const recorteBruto = opcoes[`recorteEtiqueta:${imagem.id}`];
+    if (typeof recorteBruto === 'string' && recorteBruto) {
+      try {
+        const r = JSON.parse(recorteBruto);
+        if (r && r.largura > 0 && r.altura > 0) {
+          sx = Math.max(0, Math.min(bitmap.width - 1, Math.round(r.x)));
+          sy = Math.max(0, Math.min(bitmap.height - 1, Math.round(r.y)));
+          sw = Math.max(1, Math.min(bitmap.width - sx, Math.round(r.largura)));
+          sh = Math.max(1, Math.min(bitmap.height - sy, Math.round(r.altura)));
+        }
+      } catch { /* ignora recorte inválido */ }
+    }
+
+    const preenchimento = String(opcoes.preenchimentoFundo ?? 'nenhum');
+    const escalaConteudo = Math.max(45, Math.min(130, Number(opcoes.escalaConteudo ?? 100))) / 100;
+    const temRecorte = sx !== 0 || sy !== 0 || sw !== bitmap.width || sh !== bitmap.height;
+    const usarFundo = preenchimento === 'auto' || preenchimento === 'cor' || escalaConteudo !== 1;
+
+    if (temRecorte || usarFundo) {
+      recorteCanvas.width = sw;
+      recorteCanvas.height = sh;
+      recorteCanvas.getContext('2d')?.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const pxL = Math.max(1, Math.round((itemL / 72) * 300));
+      const pxA = Math.max(1, Math.round((itemA / 72) * 300));
+      canvas.width = pxL;
+      canvas.height = pxA;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Não consegui desenhar a arte da etiqueta.');
+
+      const corFundo =
+        preenchimento === 'auto'
+          ? detectarCorBordasCanvas(recorteCanvas)
+          : preenchimento === 'cor'
+            ? String(opcoes.corFundo ?? '#ffffff')
+            : '#ffffff';
+      ctx.fillStyle = corFundo;
+      ctx.fillRect(0, 0, pxL, pxA);
+
+      const ajuste = String(opcoes.ajusteDaImagem ?? 'proporcao');
+      const usarContain = preenchimento === 'auto' || preenchimento === 'cor' || ajuste === 'proporcao';
+      if (ajuste === 'esticar' && !usarFundo) {
+        ctx.drawImage(recorteCanvas, 0, 0, pxL, pxA);
+      } else {
+        const razao = (usarContain ? Math.min(pxL / sw, pxA / sh) : Math.max(pxL / sw, pxA / sh)) * escalaConteudo;
+        const dw = sw * razao;
+        const dh = sh * razao;
+        ctx.drawImage(recorteCanvas, (pxL - dw) / 2, (pxA - dh) / 2, dw, dh);
+      }
+
+      const jpgBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
+      if (!jpgBlob) throw new Error('Não consegui codificar a etiqueta.');
+      const embutida = await out.embedJpg(await jpgBlob.arrayBuffer());
+      const pagina = out.addPage([itemL, itemA]);
+      pagina.drawImage(embutida, { x: 0, y: 0, width: itemL, height: itemA });
+    } else {
+      await desenharPaginaDeImagem(
+        out,
+        canvas,
+        bitmap,
+        { largura: itemL, altura: itemA, seguirImagem: false },
+        0,
+        (String(opcoes.ajusteDaImagem ?? 'proporcao') as Ajuste),
+        300,
+      );
+    }
   } finally {
     bitmap.close();
     canvas.width = 0;
     canvas.height = 0;
+    recorteCanvas.width = 0;
+    recorteCanvas.height = 0;
   }
   const bytes = await out.save({ useObjectStreams: true });
   return bytes.slice().buffer as ArrayBuffer;
