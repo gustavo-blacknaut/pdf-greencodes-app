@@ -13,8 +13,9 @@
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'), '..');
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORIO = 'gustavo-blacknaut/pdf-greencodes-app';
 const NOME_FIXO = 'PDF.GreenCodes-Setup.exe';
 
