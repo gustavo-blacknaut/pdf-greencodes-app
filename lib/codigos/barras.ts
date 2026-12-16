@@ -18,7 +18,9 @@
  * copiada com um dígito trocado quebra alguma dessas regras.
  */
 
-export type Simbologia = 'ean13' | 'ean8' | 'code128' | 'code39' | 'itf';
+import { lerBoleto, formatarLinha } from '../boleto/codigo';
+
+export type Simbologia = 'ean13' | 'ean8' | 'code128' | 'code39' | 'itf' | 'boleto';
 
 export type CodigoDeBarras = {
   simbologia: Simbologia;
@@ -57,6 +59,11 @@ export const SIMBOLOGIAS: Record<Simbologia, { nome: string; sobre: string; exem
     nome: 'ITF / ITF-14',
     sobre: 'Só números, sempre em quantidade par. É o código impresso na caixa de transporte.',
     exemplo: '1789100031595',
+  },
+  boleto: {
+    nome: 'Boleto Bancário / Arrecadação (FEBRABAN)',
+    sobre: 'Aceita linha digitável (47 ou 48 dígitos) ou código de barras (44 dígitos). Valida dígitos verificadores e gera ITF-25 padrão bancário.',
+    exemplo: '23790000090000000000800000000008610000000001000',
   },
 };
 
@@ -330,6 +337,26 @@ function itf(entrada: string): CodigoDeBarras {
   return { simbologia: 'itf', modulos, legenda: digitos, silencio: 10, razao: RAZAO_ITF };
 }
 
+/**
+ * Boleto bancário brasileiro (FEBRABAN — 44 dígitos em ITF-25).
+ * Aceita linha digitável (47 bancário / 48 arrecadação) ou código de barras (44),
+ * valida todos os dígitos verificadores (módulo 10 e módulo 11) e codifica os
+ * 44 dígitos exatos no padrão ITF-25 aceito por celulares e aplicativos bancários.
+ */
+function boletoFebraban(entrada: string): CodigoDeBarras {
+  const leitura = lerBoleto(entrada);
+  if (!leitura.valido) {
+    throw new Error(`Boleto inválido: ${leitura.problemas.join(' ')}`);
+  }
+  const gerado = itf(leitura.codigo);
+  return {
+    ...gerado,
+    simbologia: 'boleto',
+    legenda: formatarLinha(leitura.linha),
+    silencio: 12,
+  };
+}
+
 // --------------------------------------------------------------- porta ---
 
 export function gerarCodigo(simbologia: Simbologia, conteudo: string): CodigoDeBarras {
@@ -342,6 +369,8 @@ export function gerarCodigo(simbologia: Simbologia, conteudo: string): CodigoDeB
       return code39(conteudo);
     case 'itf':
       return itf(conteudo);
+    case 'boleto':
+      return boletoFebraban(conteudo);
     default:
       return code128(conteudo);
   }

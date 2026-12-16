@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2, Lock, Sparkles, Zap } from 'lucide-react';
 import { ToolIcon } from './ToolIcon';
 import type { EngineStatus } from '@/lib/pdf/lazy';
@@ -16,20 +16,21 @@ export function ToolHeader({
   noApp: boolean;
   engine: EngineStatus;
 }) {
-  return (
-    <header className={cx('pb-8', noApp ? 'pt-6' : 'pt-10 sm:pt-14')}>
-      {!noApp && (
-        <Link
-          href="/#ferramentas"
-          className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"
-        >
-          <ArrowLeft className="h-4 w-4" /> Todas as ferramentas
-        </Link>
-      )}
+  const router = useRouter();
 
-      <div className={cx('flex items-start gap-4', !noApp && 'mt-5')}>
+  return (
+    <header className={cx('pb-6', noApp ? 'pt-4' : 'pt-10 sm:pt-14')}>
+      <button
+        type="button"
+        onClick={() => router.push(noApp ? '/app' : '/#ferramentas')}
+        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-elevated hover:text-ink"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Voltar para ferramentas
+      </button>
+
+      <div className="mt-3 flex items-start gap-4">
         <span
-          className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-line bg-elevated text-brand"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-line bg-elevated text-brand shadow-sm"
           style={
             noApp
               ? undefined
@@ -38,17 +39,17 @@ export function ToolHeader({
         >
           <ToolIcon name={tool.icon} className="h-6 w-6" />
         </span>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tool.name}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-[15px]">{tool.description}</p>
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{tool.name}</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{tool.description}</p>
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {!noApp && (
           <>
             <span className="chip">
-              <Lock className="h-3.5 w-3.5" /> Roda no seu navegador
+              <Lock className="h-3.5 w-3.5" /> Roda 100% local
             </span>
             <span className="chip">
               <Sparkles className="h-3.5 w-3.5" /> Apaga depois do download
@@ -58,7 +59,7 @@ export function ToolHeader({
         <span className={cx('chip', engine === 'ready' && 'border-emerald-500/40 text-emerald-500')}>
           {engine === 'ready' ? (
             <>
-              <Zap className="h-3.5 w-3.5" /> Motor pronto
+              <Zap className="h-3.5 w-3.5" /> Motor pronto (Offline)
             </>
           ) : (
             <>

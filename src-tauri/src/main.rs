@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod arquivos;
+mod atualizacao;
 mod bandeja;
 mod imagem_nativa;
 mod impressao;
@@ -144,6 +145,16 @@ fn guardado(app: &AppHandle, resultado: Result<PathBuf, String>) -> Value {
 #[tauri::command]
 fn versao(app: AppHandle) -> String {
     app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn verificar_atualizacao(app: AppHandle) -> Result<Value, String> {
+    em_segundo_plano(move || atualizacao::verificar(&app)).await?
+}
+
+#[tauri::command]
+async fn instalar_atualizacao(url: String) -> Result<Value, String> {
+    em_segundo_plano(move || atualizacao::baixar_e_instalar(&url)).await?
 }
 
 /* ---------------------------------------------------------------- arquivo */
@@ -705,6 +716,8 @@ async fn impressao_renderizar_pdf(app: AppHandle, pedido: Request<'_>) -> Result
     let colorido = cabecalho(&pedido, "colorido").as_deref() != Some("0");
     let subconjunto = cabecalho(&pedido, "subconjunto").unwrap_or_else(|| "todas".into());
     let inverter = cabecalho(&pedido, "inverter").as_deref() == Some("1");
+    let lote_inicio: u32 = cabecalho(&pedido, "lote-inicio").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let lote_fim: u32 = cabecalho(&pedido, "lote-fim").and_then(|v| v.parse().ok()).unwrap_or(0);
 
     em_segundo_plano(move || {
         let pasta = app.state::<Sessoes>().pasta_de(&id)?;
@@ -722,6 +735,8 @@ async fn impressao_renderizar_pdf(app: AppHandle, pedido: Request<'_>) -> Result
                 "colorido": colorido,
                 "subconjunto": subconjunto,
                 "inverterOrdem": inverter,
+                "loteInicio": lote_inicio,
+                "loteFim": lote_fim,
             },
         });
         let res = app.state::<Motor>().executar(&app, "renderizar-impressao", req);
@@ -985,6 +1000,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             versao,
+            verificar_atualizacao,
+            instalar_atualizacao,
             sistema_pronto,
             salvar_arquivo,
             salvar_numerado,

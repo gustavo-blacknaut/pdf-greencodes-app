@@ -757,6 +757,24 @@ export async function escurecerImagemNativa(
   return resposta ? comoBytes(resposta) : null;
 }
 
+export type InfoAtualizacao = {
+  atual: string;
+  remota: string;
+  disponivel: boolean;
+  titulo: string;
+  url: string;
+  download: string;
+};
+
+/** Única função que acessa a internet — somente ao clicar em "Atualizar". */
+export async function verificarAtualizacao(): Promise<InfoAtualizacao | null> {
+  return pedir<InfoAtualizacao>('verificar_atualizacao');
+}
+
+export async function instalarAtualizacao(url: string): Promise<{ ok: boolean; caminho?: string } | null> {
+  return pedir<{ ok: boolean; caminho?: string }>('instalar_atualizacao', { url });
+}
+
 export const integracaoDoSistema = {
   menuDeContexto: {
     consultar: async () => (await pedir<boolean>('integracao_consultar')) ?? false,

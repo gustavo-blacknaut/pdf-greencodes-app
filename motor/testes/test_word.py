@@ -1,32 +1,42 @@
+"""Conversao de Word para PDF 100% offline, sem Microsoft Word."""
+
 from __future__ import annotations
 
 import os
-import subprocess
-from pathlib import Path
+import zipfile
 
 import pymupdf
 import pytest
 
+from motor.protocolo import ErroDoUsuario
 from motor.word import converter_word
 
 
-@pytest.mark.skipif(os.name != "nt", reason="A exportação usa o Word no Windows")
-def test_conversao_chama_o_word_sem_ler_o_doc_na_memoria(tmp_path, monkeypatch):
-    origem = tmp_path / "principal.doc"
-    origem.write_bytes(bytes.fromhex("D0CF11E0A1B11AE1"))
-    chamadas = []
+def test_converte_docx_100_porcento_offline_sem_word(tmp_path):
+    origem = tmp_path / "documento.docx"
+    doc_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:r><w:t>Conversao independente sem Microsoft Word</w:t></w:r></w:p></w:body>'
+        '</w:document>'
+    )
+    with zipfile.ZipFile(origem, "w") as zf:
+        zf.writestr("word/document.xml", doc_xml)
 
-    def exportar(argumentos, **_):
-        chamadas.append(argumentos)
-        doc = pymupdf.open()
-        doc.new_page(width=420, height=595)
-        doc.save(argumentos[-1])
-        doc.close()
-        return subprocess.CompletedProcess(argumentos, 0, "", "")
-
-    monkeypatch.setattr(subprocess, "run", exportar)
     destino = converter_word(str(origem))
+    try:
+        assert os.path.isfile(destino)
+        with pymupdf.open(destino) as doc:
+            assert doc.page_count == 1
+            assert "Conversao independente" in doc[0].get_text()
+    finally:
+        if os.path.exists(destino):
+            os.unlink(destino)
 
-    assert Path(destino).exists()
-    assert chamadas[0][-2:] == [str(origem), destino]
-    assert any(parte.endswith("word_para_pdf.ps1") for parte in chamadas[0])
+
+def test_doc_legado_sem_libreoffice_da_mensagem_clara(tmp_path, monkeypatch):
+    origem = tmp_path / "antigo.doc"
+    origem.write_bytes(bytes.fromhex("D0CF11E0A1B11AE1"))
+    monkeypatch.setattr("motor.word._achar_libreoffice", lambda: None)
+    with pytest.raises(ErroDoUsuario, match="formato antigo"):
+        converter_word(str(origem))

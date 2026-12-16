@@ -71,7 +71,12 @@ export function lerOpcoesSalvas(): OpcoesImpressao {
     const bruto = localStorage.getItem(CHAVE_DAS_OPCOES);
     const salvas = bruto ? JSON.parse(bruto) : null;
     return salvas && typeof salvas === 'object' && !Array.isArray(salvas)
-      ? { ...OPCOES_PADRAO, ...salvas, dpi: salvas.dpi === 150 || salvas.dpi === 600 ? salvas.dpi : 300, colorido: true }
+      ? {
+          ...OPCOES_PADRAO,
+          ...salvas,
+          dpi: salvas.dpi === 150 || salvas.dpi === 600 || salvas.dpi === 1200 ? salvas.dpi : 300,
+          colorido: true,
+        }
       : { ...OPCOES_PADRAO };
   } catch {
     return OPCOES_PADRAO;

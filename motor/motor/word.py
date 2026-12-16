@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape
 
 import pymupdf
 
+from .docx_nativo import converter_docx_para_pdf
 from .protocolo import ErroDoUsuario
 
 
@@ -35,57 +36,24 @@ def _achar_libreoffice() -> str | None:
 
 
 def converter_word(caminho: str) -> str:
-    if os.name != "nt":
-        soffice = _achar_libreoffice()
-        if not soffice:
-            raise ErroDoUsuario("A conversão de Word requer Windows com Microsoft Word ou LibreOffice instalado.")
-        return _converter_word_libreoffice(soffice, caminho)
-
-    descritor, destino = tempfile.mkstemp(suffix=".pdf", dir=os.path.dirname(caminho))
+    """Converte .docx para PDF 100% offline, sem depender do Microsoft Word."""
+    ext = os.path.splitext(caminho)[1].lower()
+    descritor, destino = tempfile.mkstemp(suffix=".pdf", dir=os.path.dirname(os.path.abspath(caminho)))
     os.close(descritor)
     os.unlink(destino)
-    script = Path(__file__).with_name("word_para_pdf.ps1")
-    concluido = False
-    try:
-        processo = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script), caminho, destino],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            check=False,
-        )
-        if processo.returncode == 0 and os.path.isfile(destino):
-            concluido = True
-            return destino
 
-        soffice = _achar_libreoffice()
-        if soffice:
-            concluido = True
-            return _converter_word_libreoffice(soffice, caminho)
+    if ext == ".docx":
+        return converter_docx_para_pdf(caminho, destino)
 
-        detalhe = (processo.stderr or processo.stdout).strip()
-        raise ErroDoUsuario(
-            f"Não consegui converter {os.path.basename(caminho)} pelo Microsoft Word. "
-            + (detalhe[-500:] if detalhe else "Confirme que o Word ou LibreOffice está instalado e o arquivo abre normalmente.")
-        )
-    except subprocess.TimeoutExpired as erro:
-        raise ErroDoUsuario(
-            f"O Microsoft Word demorou demais para converter {os.path.basename(caminho)}. "
-            "Feche diálogos abertos no Word e tente novamente."
-        ) from erro
-    except OSError as erro:
-        soffice = _achar_libreoffice()
-        if soffice:
-            concluido = True
-            return _converter_word_libreoffice(soffice, caminho)
-        raise ErroDoUsuario("Não consegui iniciar o Microsoft Word para converter o documento.") from erro
-    finally:
-        if not concluido:
-            try:
-                os.unlink(destino)
-            except FileNotFoundError:
-                pass
+    # Para .doc binario legado (Word 97-2003), tenta LibreOffice se instalado.
+    soffice = _achar_libreoffice()
+    if soffice:
+        return _converter_word_libreoffice(soffice, caminho)
+
+    raise ErroDoUsuario(
+        f"O arquivo {os.path.basename(caminho)} está no formato antigo (.doc). "
+        "Salve como .docx para converter 100% offline sem precisar do Microsoft Word."
+    )
 
 
 def _converter_word_libreoffice(soffice: str, caminho: str) -> str:

@@ -1,54 +1,78 @@
 'use client';
 
 /**
- * Gerador de folha Pimaco 6180 (30 etiquetas por folha Carta) a partir do
- * Criador Visual de Etiquetas 30.
- *
- * Cada uma das 30 vagas pode ter imagem, título, subtítulo, cores, alinhamento
- * e layout independentes, renderizados a 300 DPI na medida exata da Pimaco 6180
- * (66,675 × 25,4 mm, 3 colunas × 10 linhas).
+ * Gerador universal de folhas de etiquetas e fotos (Pimaco 30/80/24, Folha de Fotos
+ * e Personalizado) com suporte a Markdown no texto e posicionamento livre de imagem.
  */
 
 import { mmParaPt, salvarPdf } from '../nucleo';
 import type { RunContext, RunResult } from '../tipos';
 import { yieldToBrowser } from '../../utils';
 import { loadPdfLib } from '../lazy';
-import { MODELOS_DE_ETIQUETA } from './etiquetas';
 import { ligado, limitar } from './grafica';
+import { desenharMarkdownNoCanvas } from '../../etiquetas/markdown';
+import { CONFIGS_PREDEFINIDAS, MEDIDAS_PAPEL_MM, type ConfigFolhaEtiqueta } from '../../etiquetas/modelos';
 
-export type LayoutEtiqueta30 = 'imagem-esquerda' | 'imagem-topo' | 'so-texto' | 'so-imagem';
+export type PosicaoImagem = 'direita' | 'esquerda' | 'topo' | 'base' | 'livre' | 'so-imagem' | 'so-texto';
 export type AlinhamentoH = 'left' | 'center' | 'right';
 export type AlinhamentoV = 'top' | 'center' | 'bottom';
 
 export type Etiqueta30Item = {
-  titulo: string;
-  subtitulo: string;
+  /** Texto livre com Markdown (**negrito**, *itálico*, __sublinhado__, ~~tachado~~, # Título, ## Subtítulo). */
+  texto: string;
   imagemDataUrl: string;
-  layout: LayoutEtiqueta30;
+  posicaoImagem: PosicaoImagem;
   alinhamentoH: AlinhamentoH;
   alinhamentoV: AlinhamentoV;
+  familiaFonte: string;
   tamanhoFonte: number;
-  negrito: boolean;
+  tamanhoTitulo: number;
+  tamanhoSubtitulo: number;
+  espacamentoLinha: number;
   corTexto: string;
   corFundo: string;
-  escalaImagem: number;
+  /** Porcentagem de largura ocupada pela imagem (15..100). */
+  imagemLarguraPct: number;
+  /** Porcentagem de altura ocupada pela imagem (20..100). */
+  imagemAlturaPct: number;
+  manterProporcao: boolean;
+  /** Deslocamento fino da imagem em % (-50..50). */
+  imagemDeslocaX: number;
+  imagemDeslocaY: number;
+  margemImagemPct: number;
+  /** Recorte da imagem em % (0..45 por lado). */
+  recorteTopo: number;
+  recorteBase: number;
+  recorteEsquerda: number;
+  recorteDireita: number;
   borda: boolean;
   ativa: boolean;
 };
 
 export function etiqueta30Padrao(): Etiqueta30Item {
   return {
-    titulo: 'Nome do Produto',
-    subtitulo: 'R$ 0,00 · Detalhes',
+    texto: '',
     imagemDataUrl: '',
-    layout: 'imagem-esquerda',
-    alinhamentoH: 'center',
+    posicaoImagem: 'direita',
+    alinhamentoH: 'left',
     alinhamentoV: 'center',
-    tamanhoFonte: 13,
-    negrito: true,
+    familiaFonte: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    tamanhoFonte: 11,
+    tamanhoTitulo: 15,
+    tamanhoSubtitulo: 13,
+    espacamentoLinha: 1.25,
     corTexto: '#111827',
     corFundo: '#ffffff',
-    escalaImagem: 85,
+    imagemLarguraPct: 36,
+    imagemAlturaPct: 86,
+    manterProporcao: true,
+    imagemDeslocaX: 0,
+    imagemDeslocaY: 0,
+    margemImagemPct: 4,
+    recorteTopo: 0,
+    recorteBase: 0,
+    recorteEsquerda: 0,
+    recorteDireita: 0,
     borda: false,
     ativa: true,
   };
@@ -60,11 +84,20 @@ export function desenharEtiqueta30NoCanvas(
   imagem: HTMLImageElement | null,
   larguraPx: number,
   alturaPx: number,
+  redonda = false,
 ) {
   canvas.width = larguraPx;
   canvas.height = alturaPx;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  ctx.clearRect(0, 0, larguraPx, alturaPx);
+  ctx.save();
+  if (redonda) {
+    ctx.beginPath();
+    ctx.arc(larguraPx / 2, alturaPx / 2, Math.min(larguraPx, alturaPx) / 2, 0, Math.PI * 2);
+    ctx.clip();
+  }
 
   ctx.fillStyle = item.corFundo || '#ffffff';
   ctx.fillRect(0, 0, larguraPx, alturaPx);
@@ -73,86 +106,88 @@ export function desenharEtiqueta30NoCanvas(
     ctx.strokeStyle = item.corTexto || '#111827';
     ctx.lineWidth = Math.max(1, Math.round(larguraPx * 0.005));
     const pad = ctx.lineWidth;
-    ctx.strokeRect(pad, pad, larguraPx - pad * 2, alturaPx - pad * 2);
+    if (redonda) {
+      ctx.beginPath();
+      ctx.arc(larguraPx / 2, alturaPx / 2, Math.min(larguraPx, alturaPx) / 2 - pad, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(pad, pad, larguraPx - pad * 2, alturaPx - pad * 2);
+    }
   }
 
-  const margem = Math.round(larguraPx * 0.045);
-  const utilL = larguraPx - margem * 2;
-  const utilA = alturaPx - margem * 2;
-  const escalaImg = Math.max(0.25, Math.min(1.15, (item.escalaImagem || 85) / 100));
-  const temImg = Boolean(imagem && item.layout !== 'so-texto');
-  const temTexto = item.layout !== 'so-imagem' && Boolean(item.titulo.trim() || item.subtitulo.trim());
+  const margem = Math.round(Math.min(larguraPx, alturaPx) * (Math.max(0, item.margemImagemPct ?? 4) / 100));
+  const utilL = Math.max(1, larguraPx - margem * 2);
+  const utilA = Math.max(1, alturaPx - margem * 2);
+  const temImg = Boolean(imagem && item.posicaoImagem !== 'so-texto');
+  const temTexto = item.posicaoImagem !== 'so-imagem' && Boolean((item.texto ?? '').trim());
 
   let imgBox = { x: margem, y: margem, w: utilL, h: utilA };
   let txtBox = { x: margem, y: margem, w: utilL, h: utilA };
 
-  if (temImg && temTexto) {
-    if (item.layout === 'imagem-esquerda') {
-      const wImg = Math.round(utilL * 0.34);
-      const gap = Math.round(larguraPx * 0.03);
+  if (temImg && temTexto && item.posicaoImagem !== 'livre') {
+    const gap = Math.round(larguraPx * 0.025);
+    if (item.posicaoImagem === 'direita') {
+      const wImg = Math.round(utilL * (Math.max(15, Math.min(80, item.imagemLarguraPct || 36)) / 100));
+      txtBox = { x: margem, y: margem, w: Math.max(10, utilL - wImg - gap), h: utilA };
+      imgBox = { x: margem + txtBox.w + gap, y: margem, w: wImg, h: utilA };
+    } else if (item.posicaoImagem === 'esquerda') {
+      const wImg = Math.round(utilL * (Math.max(15, Math.min(80, item.imagemLarguraPct || 36)) / 100));
       imgBox = { x: margem, y: margem, w: wImg, h: utilA };
-      txtBox = { x: margem + wImg + gap, y: margem, w: utilL - wImg - gap, h: utilA };
-    } else if (item.layout === 'imagem-topo') {
-      const hImg = Math.round(utilA * 0.48);
-      const gap = Math.round(alturaPx * 0.04);
+      txtBox = { x: margem + wImg + gap, y: margem, w: Math.max(10, utilL - wImg - gap), h: utilA };
+    } else if (item.posicaoImagem === 'topo') {
+      const hImg = Math.round(utilA * (Math.max(15, Math.min(80, item.imagemAlturaPct || 48)) / 100));
       imgBox = { x: margem, y: margem, w: utilL, h: hImg };
-      txtBox = { x: margem, y: margem + hImg + gap, w: utilL, h: utilA - hImg - gap };
+      txtBox = { x: margem, y: margem + hImg + gap, w: utilL, h: Math.max(10, utilA - hImg - gap) };
+    } else if (item.posicaoImagem === 'base') {
+      const hImg = Math.round(utilA * (Math.max(15, Math.min(80, item.imagemAlturaPct || 48)) / 100));
+      txtBox = { x: margem, y: margem, w: utilL, h: Math.max(10, utilA - hImg - gap) };
+      imgBox = { x: margem, y: margem + txtBox.h + gap, w: utilL, h: hImg };
     }
   }
 
   if (temImg && imagem) {
-    const r = Math.min(imgBox.w / imagem.naturalWidth, imgBox.h / imagem.naturalHeight) * escalaImg;
-    const dw = imagem.naturalWidth * r;
-    const dh = imagem.naturalHeight * r;
-    const dx = imgBox.x + (imgBox.w - dw) / 2;
-    const dy = imgBox.y + (imgBox.h - dh) / 2;
-    ctx.drawImage(imagem, dx, dy, dw, dh);
+    const rl = Math.max(0, Math.min(45, item.recorteEsquerda || 0)) / 100;
+    const rr = Math.max(0, Math.min(45, item.recorteDireita || 0)) / 100;
+    const rt = Math.max(0, Math.min(45, item.recorteTopo || 0)) / 100;
+    const rb = Math.max(0, Math.min(45, item.recorteBase || 0)) / 100;
+    const sx = imagem.naturalWidth * rl;
+    const sy = imagem.naturalHeight * rt;
+    const sw = Math.max(1, imagem.naturalWidth * (1 - rl - rr));
+    const sh = Math.max(1, imagem.naturalHeight * (1 - rt - rb));
+
+    const maxW = item.posicaoImagem === 'livre' || item.posicaoImagem === 'so-imagem'
+      ? utilL * (Math.max(10, Math.min(100, item.imagemLarguraPct || 100)) / 100)
+      : imgBox.w;
+    const maxH = imgBox.h * (Math.max(15, Math.min(100, item.imagemAlturaPct || 90)) / 100);
+
+    let dw = maxW;
+    let dh = maxH;
+    if (item.manterProporcao !== false) {
+      const r = Math.min(maxW / sw, maxH / sh);
+      dw = sw * r;
+      dh = sh * r;
+    }
+
+    const dx = imgBox.x + (imgBox.w - dw) / 2 + ((item.imagemDeslocaX || 0) / 100) * utilL;
+    const dy = imgBox.y + (imgBox.h - dh) / 2 + ((item.imagemDeslocaY || 0) / 100) * utilA;
+    ctx.drawImage(imagem, sx, sy, sw, sh, dx, dy, dw, dh);
   }
 
   if (temTexto) {
-    const escalaPt = alturaPx / 72; // 25.4 mm = 72 pt
-    const fontBase = Math.max(8, (item.tamanhoFonte || 13) * escalaPt);
-    const fontSub = Math.max(7, fontBase * 0.72);
-    const linhas: { texto: string; tamanho: number; negrito: boolean }[] = [];
-
-    const quebrar = (texto: string, tamanho: number, negrito: boolean) => {
-      ctx.font = `${negrito ? '700' : '400'} ${tamanho}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-      for (const paragrafo of texto.split('\n')) {
-        const palavras = paragrafo.trim().split(/\s+/).filter(Boolean);
-        if (!palavras.length) continue;
-        let linha = palavras[0];
-        for (let i = 1; i < palavras.length; i += 1) {
-          const teste = `${linha} ${palavras[i]}`;
-          if (ctx.measureText(teste).width <= txtBox.w) {
-            linha = teste;
-          } else {
-            linhas.push({ texto: linha, tamanho, negrito });
-            linha = palavras[i];
-          }
-        }
-        linhas.push({ texto: linha, tamanho, negrito });
-      }
-    };
-
-    if (item.titulo.trim()) quebrar(item.titulo, fontBase, item.negrito);
-    if (item.subtitulo.trim()) quebrar(item.subtitulo, fontSub, false);
-
-    const alturaTotal = linhas.reduce((s, l) => s + l.tamanho * 1.24, 0);
-    let y = txtBox.y;
-    if (item.alinhamentoV === 'center') y = txtBox.y + (txtBox.h - alturaTotal) / 2;
-    else if (item.alinhamentoV === 'bottom') y = txtBox.y + txtBox.h - alturaTotal;
-
-    ctx.fillStyle = item.corTexto || '#111827';
-    ctx.textBaseline = 'top';
-    ctx.textAlign = item.alinhamentoH;
-    const x = item.alinhamentoH === 'left' ? txtBox.x : item.alinhamentoH === 'right' ? txtBox.x + txtBox.w : txtBox.x + txtBox.w / 2;
-
-    for (const l of linhas) {
-      ctx.font = `${l.negrito ? '700' : '400'} ${l.tamanho}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-      ctx.fillText(l.texto, x, y, txtBox.w);
-      y += l.tamanho * 1.24;
-    }
+    const escalaPt = alturaPx / Math.max(36, 72);
+    desenharMarkdownNoCanvas(ctx, item.texto, txtBox, {
+      familiaFonte: item.familiaFonte,
+      tamanhoBasePx: Math.max(7, (item.tamanhoFonte || 11) * escalaPt),
+      tamanhoTituloPx: Math.max(9, (item.tamanhoTitulo || 15) * escalaPt),
+      tamanhoSubtituloPx: Math.max(8, (item.tamanhoSubtitulo || 13) * escalaPt),
+      corTexto: item.corTexto,
+      alinhamentoH: item.alinhamentoH,
+      alinhamentoV: item.alinhamentoV,
+      espacamentoLinha: item.espacamentoLinha,
+    });
   }
+
+  ctx.restore();
 }
 
 function carregarImagem(dataUrl: string): Promise<HTMLImageElement | null> {
@@ -168,49 +203,55 @@ function carregarImagem(dataUrl: string): Promise<HTMLImageElement | null> {
 export async function createLabels30(ctx: RunContext): Promise<RunResult> {
   const bruto = String(ctx.options.etiquetasJson ?? '');
   let itens: Etiqueta30Item[] = [];
+  let config: ConfigFolhaEtiqueta = CONFIGS_PREDEFINIDAS['6180'];
+
   if (bruto) {
     try {
       const parsed = JSON.parse(bruto);
-      if (Array.isArray(parsed)) itens = parsed;
-    } catch { /* fallback abaixo */ }
-  }
-  if (itens.length === 0) {
-    itens = Array.from({ length: 30 }, () => etiqueta30Padrao());
+      if (Array.isArray(parsed)) {
+        itens = parsed;
+      } else if (parsed && Array.isArray(parsed.itens)) {
+        itens = parsed.itens;
+        if (parsed.config) config = { ...config, ...parsed.config };
+      }
+    } catch { /* fallback */ }
   }
 
-  const ativas = itens.filter((i) => i && i.ativa);
+  const totalVagas = Math.max(1, config.colunas * config.linhas);
+  if (itens.length === 0) {
+    itens = Array.from({ length: totalVagas }, () => ({ ...etiqueta30Padrao(), texto: 'Etiqueta' }));
+  }
+
+  const ativas = itens.slice(0, totalVagas).filter((i) => i && i.ativa);
   if (ativas.length === 0) {
     throw new Error('Ative pelo menos uma etiqueta na folha antes de gerar o PDF.');
   }
 
-  const modelo = MODELOS_DE_ETIQUETA['6180'];
+  const papelMm = MEDIDAS_PAPEL_MM[config.papel] ?? MEDIDAS_PAPEL_MM.carta;
   const { PDFDocument, rgb } = await loadPdfLib();
   const out = await PDFDocument.create();
-  const folhaL = mmParaPt(215.9);
-  const folhaA = mmParaPt(279.4);
-  const itemL = mmParaPt(modelo.largura);
-  const itemA = mmParaPt(modelo.altura);
+  const folhaL = mmParaPt(papelMm.largura);
+  const folhaA = mmParaPt(papelMm.altura);
+  const itemL = mmParaPt(config.larguraMm);
+  const itemA = mmParaPt(config.alturaMm);
   const deslocaX = mmParaPt(limitar(ctx.options.deslocaXmm, -10, 10, 0));
   const deslocaY = mmParaPt(limitar(ctx.options.deslocaYmm, -10, 10, 0));
   const conferir = ligado(ctx.options.conferir, false);
 
   const pagina = out.addPage([folhaL, folhaA]);
-
-  // 300 DPI para a etiqueta 6180 (66,675 × 25,4 mm -> 787 × 300 px)
-  const pxL = Math.round((modelo.largura / 25.4) * 300);
-  const pxA = Math.round((modelo.altura / 25.4) * 300);
+  const pxL = Math.max(80, Math.round((config.larguraMm / 25.4) * 300));
+  const pxA = Math.max(60, Math.round((config.alturaMm / 25.4) * 300));
   const canvas = document.createElement('canvas');
   const cacheImagens = new Map<string, HTMLImageElement | null>();
   const cachePdfImg = new Map<string, Awaited<ReturnType<typeof out.embedPng>>>();
 
   try {
-    for (let i = 0; i < Math.min(30, itens.length); i += 1) {
+    for (let i = 0; i < Math.min(totalVagas, itens.length); i += 1) {
       ctx.signal?.throwIfAborted();
       const item = itens[i];
       if (!item || !item.ativa) continue;
 
-      ctx.onProgress(i / 30, `Etiqueta ${i + 1} de 30`);
-
+      ctx.onProgress(i / totalVagas, `Etiqueta ${i + 1} de ${totalVagas}`);
       const chave = JSON.stringify(item);
       let embutida = cachePdfImg.get(chave);
       if (!embutida) {
@@ -221,24 +262,28 @@ export async function createLabels30(ctx: RunContext): Promise<RunResult> {
           }
           imgEl = cacheImagens.get(item.imagemDataUrl) ?? null;
         }
-        desenharEtiqueta30NoCanvas(canvas, item, imgEl, pxL, pxA);
+        desenharEtiqueta30NoCanvas(canvas, item, imgEl, pxL, pxA, config.redonda);
         const pngBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
         if (!pngBlob) throw new Error('Não consegui gerar a imagem da etiqueta.');
         embutida = await out.embedPng(await pngBlob.arrayBuffer());
         cachePdfImg.set(chave, embutida);
       }
 
-      const coluna = i % modelo.colunas;
-      const linha = Math.floor(i / modelo.colunas);
-      const x = mmParaPt(modelo.esquerda) + coluna * mmParaPt(modelo.passoX) + deslocaX;
-      const y = folhaA - mmParaPt(modelo.topo) - linha * mmParaPt(modelo.passoY) - itemA - deslocaY;
+      const coluna = i % config.colunas;
+      const linha = Math.floor(i / config.colunas);
+      const x = mmParaPt(config.esquerdaMm) + coluna * mmParaPt(config.passoXmm) + deslocaX;
+      const y = folhaA - mmParaPt(config.topoMm) - linha * mmParaPt(config.passoYmm) - itemA - deslocaY;
 
       pagina.drawImage(embutida, { x, y, width: itemL, height: itemA });
 
       if (conferir) {
-        pagina.drawRectangle({ x, y, width: itemL, height: itemA, borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.4, opacity: 0 });
+        if (config.redonda) {
+          pagina.drawEllipse({ x: x + itemL / 2, y: y + itemA / 2, xScale: itemL / 2, yScale: itemA / 2, borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.4, opacity: 0 });
+        } else {
+          pagina.drawRectangle({ x, y, width: itemL, height: itemA, borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.4, opacity: 0 });
+        }
       }
-      if (i % 6 === 5) await yieldToBrowser();
+      if (i % 10 === 9) await yieldToBrowser();
     }
   } finally {
     canvas.width = 0;
@@ -248,14 +293,17 @@ export async function createLabels30(ctx: RunContext): Promise<RunResult> {
   const blob = await salvarPdf(out);
   ctx.onProgress(1);
 
+  const papelImpressao = ({ carta: 'Letter', a4: 'A4', a3: 'A3', oficio: 'Legal' } as const)[
+    config.papel as 'carta' | 'a4' | 'a3' | 'oficio'
+  ] ?? 'A4';
   return {
-    files: [{ name: 'etiquetas-30-pimaco-6180.pdf', blob, pages: 1 }],
+    files: [{ name: `folha-etiquetas-${config.tipo}.pdf`, blob, pages: 1 }],
     inputBytes: 0,
     outputBytes: blob.size,
-    papelImpressao: 'Letter',
+    papelImpressao,
     notes: [
-      `Folha Pimaco 6180 (30 etiquetas · 25,4 × 66,7 mm · Carta) gerada com ${ativas.length} etiqueta${ativas.length === 1 ? '' : 's'} preenchida${ativas.length === 1 ? '' : 's'}.`,
-      'Imprima em tamanho real (100%), sem "ajustar à página", para cair exato no picote.',
+      `Folha (${config.colunas} × ${config.linhas} = ${totalVagas} vagas · ${config.larguraMm.toFixed(1)} × ${config.alturaMm.toFixed(1)} mm) gerada com ${ativas.length} etiqueta(s).`,
+      'Imprima em tamanho real (100%) para manter as medidas exatas.',
     ],
   };
 }

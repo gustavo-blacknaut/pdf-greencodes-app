@@ -506,8 +506,11 @@ export async function gerarCodigoBarras(ctx: RunContext): Promise<RunResult> {
   const simbologia = simbologiaValida(ctx.options.simbologia);
   const saida = String(ctx.options.saida ?? 'png');
   const legenda = ligado(ctx.options.legenda, true);
-  const larguraMm = limitar(ctx.options.larguraMm, 15, 300, 50);
-  const alturaMm = limitar(ctx.options.alturaMm, 6, 100, 20);
+  const larguraPedida = limitar(ctx.options.larguraMm, 15, 300, 50);
+  // Norma FEBRABAN: boleto bancário precisa de pelo menos 103 mm de largura e 13 mm de altura.
+  const larguraMm = simbologia === 'boleto' ? Math.max(103, larguraPedida) : larguraPedida;
+  const alturaPedida = limitar(ctx.options.alturaMm, 6, 100, 20);
+  const alturaMm = simbologia === 'boleto' ? Math.max(16, alturaPedida) : alturaPedida;
 
   // Gerar tudo antes de desenhar: um dígito errado na décima linha tem que
   // impedir a folha inteira, e não sair como dez etiquetas boas e vinte em
@@ -582,7 +585,8 @@ export async function gerarCodigoBarras(ctx: RunContext): Promise<RunResult> {
     };
   }
 
-  const pixels = Math.round(limitar(ctx.options.pixels, 200, 4000, 900));
+  const pixelsPedidos = Math.round(limitar(ctx.options.pixels, 200, 4000, 900));
+  const pixels = simbologia === 'boleto' ? Math.max(1800, pixelsPedidos) : pixelsPedidos;
   const saidas: OutputFile[] = [];
   for (let i = 0; i < codigos.length; i += 1) {
     ctx.onProgress(i / codigos.length, `${i + 1} de ${codigos.length}`);

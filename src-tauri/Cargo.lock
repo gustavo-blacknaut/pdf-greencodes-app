@@ -2677,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "pdf-greencodes"
-version = "5.2.0"
+version = "6.0.0"
 dependencies = [
  "image",
  "lopdf",

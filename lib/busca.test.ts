@@ -44,7 +44,7 @@ describe('o que a pessoa digita acha o que ela quer', () => {
     ['duplex', 'frente-e-verso'],
     ['economizar papel', 'varias-por-folha'],
     ['negativo', 'inverter-cor'],
-    ['3x4', 'folha-de-fotos'],
+    ['3x4', 'etiquetas'],
     ['booklet', 'livreto-pdf'],
   ])('"%s" leva a %s', (termo, slug) => {
     expect(procurar(termo).map((t) => t.slug)).toContain(slug);

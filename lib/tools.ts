@@ -52,8 +52,6 @@ export const ORDEM = [
   'informacoes-pdf',
   'gerar-qrcode',
   'gerar-codigo-barras',
-  'numeracao-sequencial',
-  'folha-de-fotos',
   'cartaz-em-partes',
   'adicionar-sangria',
   'marcas-de-dobra',
@@ -78,10 +76,7 @@ export const ORDEM = [
   'girar-pdf',
   'assinar-pdf',
   'editar-pdf',
-  'cortar-pdf',
   'redimensionar-pdf',
-  'marca-dagua',
-  'numerar-paginas',
   'pdf-para-jpg',
   'jpg-para-pdf',
   'pdf-para-texto',
@@ -91,7 +86,6 @@ export const ORDEM = [
   'extrair-imagens',
   'proteger-pdf',
   'desbloquear-pdf',
-  'limpar-metadados',
   'definir-metadados',
   'inverter-paginas',
   'intercalar-pdf',
@@ -99,7 +93,6 @@ export const ORDEM = [
   'inverter-cor',
   'pdf-tons-de-preto',
   'rgb-para-cmyk',
-  'achatar-pdf',
   'cabecalho-rodape',
   'dividir-paginas',
   'livreto-pdf',
@@ -108,6 +101,16 @@ export const ORDEM = [
   'powerpoint-para-pdf',
   'texto-para-pdf',
 ];
+
+const FERRAMENTAS_REMOVIDAS = new Set([
+  'numerar-paginas',
+  'marca-dagua',
+  'limpar-metadados',
+  'achatar-pdf',
+  'numeracao-sequencial',
+  'cortar-pdf',
+  'folha-de-fotos',
+]);
 
 const CATALOGO = [
   ...CONVERTER,
@@ -123,12 +126,12 @@ const CATALOGO = [
   ...CODIGOS,
   ...BOLETO,
   ...PRIVACIDADE,
-];
+].filter((tool) => !FERRAMENTAS_REMOVIDAS.has(tool.slug));
 
 export const FERRAMENTAS_COMPLETAS = new Set([
   'adicionar-sangria', 'marcas-de-corte', 'calibrar-impressao', 'carimbar-logo',
   'cartao-de-visita', 'girar-pdf', 'paginas-em-branco', 'marcas-de-dobra',
-  'cabecalho-rodape', 'assinar-pdf', 'marca-dagua', 'separar-por-tamanho',
+  'cabecalho-rodape', 'assinar-pdf', 'separar-por-tamanho',
   'repetir-paginas', 'frente-e-verso', 'dividir-paginas',
 ]);
 
@@ -169,8 +172,6 @@ export const FUNCIONAM_NO_SITE = [
   'excel-para-pdf',
   'powerpoint-para-pdf',
   'assinar-pdf',
-  'numerar-paginas',
-  'marca-dagua',
   'proteger-pdf',
   'desbloquear-pdf',
   'reparar-pdf',

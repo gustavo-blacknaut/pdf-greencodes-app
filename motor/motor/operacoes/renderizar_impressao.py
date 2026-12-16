@@ -52,13 +52,15 @@ def renderizar_impressao(pedido: Pedido) -> Dict[str, Any]:
         raise ErroDoUsuario("pasta de sessao de impressao invalida")
 
     papel = str(pedido.opcao("papel", "A4"))
-    dpi = max(100, min(600, int(pedido.opcao("dpi", 300))))
+    dpi = max(100, min(1200, int(pedido.opcao("dpi", 300))))
     orientacao = str(pedido.opcao("orientacao", "auto"))
     escala_modo = str(pedido.opcao("escala", "pagina"))
     escala_pct = max(10.0, min(400.0, float(pedido.opcao("escalaPorcento", 100))))
     colorido = bool(pedido.opcao("colorido", True))
     subconjunto = str(pedido.opcao("subconjunto", "todas"))
     inverter = bool(pedido.opcao("inverterOrdem", False))
+    lote_inicio = max(1, int(pedido.opcao("loteInicio", 1)))
+    lote_fim = int(pedido.opcao("loteFim", 0))
 
     papel_l_mm, papel_a_mm = _medida_papel_mm(papel)
     entrada = abrir(pedido.arquivos[0], pedido.senha(0))
@@ -76,10 +78,13 @@ def renderizar_impressao(pedido: Pedido) -> Dict[str, Any]:
 
         colorspace = pymupdf.csRGB if colorido else pymupdf.csGRAY
         total = len(indices)
+        fim = min(total, lote_fim) if lote_fim > 0 else total
+        faixa_lote = indices[lote_inicio - 1 : fim]
         gerados: list[str] = []
 
-        for seq, idx in enumerate(indices, start=1):
-            pedido.andamento((seq - 1) / total, f"Preparando folha {seq} de {total}")
+        for desloc, idx in enumerate(faixa_lote):
+            seq = lote_inicio + desloc
+            pedido.andamento(seq / total, f"Processando página {seq} de {total}")
             pag = entrada[idx]
             rect = pag.rect
             arte_l_mm = rect.width * 25.4 / 72.0
@@ -128,7 +133,7 @@ def renderizar_impressao(pedido: Pedido) -> Dict[str, Any]:
             finally:
                 temp_doc.close()
 
-        pedido.andamento(1.0, "Folhas prontas para impressao")
-        return {"folhas": total, "arquivos": gerados}
+        pedido.andamento(1.0, f"Lote pronto ({len(gerados)} de {total} páginas)")
+        return {"folhas": total, "lote": len(gerados), "arquivos": gerados}
     finally:
         entrada.close()

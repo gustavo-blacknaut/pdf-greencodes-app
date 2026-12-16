@@ -27,6 +27,9 @@ PAPEIS: Dict[str, Tuple[float, float]] = {
     "Letter": (215.9 * PONTOS_POR_MM, 279.4 * PONTOS_POR_MM),
     "Legal": (216 * PONTOS_POR_MM, 356 * PONTOS_POR_MM),
     "Tabloid": (279 * PONTOS_POR_MM, 432 * PONTOS_POR_MM),
+    "10x15": (100 * PONTOS_POR_MM, 150 * PONTOS_POR_MM),
+    "13x18": (130 * PONTOS_POR_MM, 180 * PONTOS_POR_MM),
+    "15x20": (150 * PONTOS_POR_MM, 200 * PONTOS_POR_MM),
 }
 
 # Quantas páginas por folha, e em que grade cada quantidade vira.
@@ -42,7 +45,25 @@ GRADES: Dict[int, Tuple[int, int]] = {
 
 
 def _dimensoes(nome: str, deitado: bool) -> Tuple[float, float]:
-    papel = PAPEIS.get(nome)
+    texto = str(nome or "A4").strip()
+    if texto.startswith("driver:"):
+        partes = texto.split(":")
+        if len(partes) >= 4:
+            try:
+                l_mm = float(partes[2])
+                a_mm = float(partes[3])
+                if l_mm > 10 and a_mm > 10:
+                    papel = (min(l_mm, a_mm) * PONTOS_POR_MM, max(l_mm, a_mm) * PONTOS_POR_MM)
+                    return (papel[1], papel[0]) if deitado else papel
+            except ValueError:
+                pass
+    papel = PAPEIS.get(texto)
+    if papel is None:
+        chave_low = texto.lower()
+        for k, v in PAPEIS.items():
+            if k.lower() == chave_low:
+                papel = v
+                break
     if papel is None:
         raise ErroDoUsuario(f"não conheço o papel {nome}")
     return (papel[1], papel[0]) if deitado else papel

@@ -305,17 +305,20 @@ export const ETIQUETAS: Tool[] = [
   {
     slug: 'criar-etiquetas-30',
     operation: 'create-labels-30',
-    name: 'Criador de Etiquetas 30',
-    tagline: 'Crie etiquetas Pimaco 6180 com imagem e texto, centralize, duplique e edite cada uma',
+    name: 'Criar Etiquetas e Fotos',
+    tagline: 'Editor completo (Pimaco 30, 80, 24, fotos e personalizado) com Markdown e modelos salvos',
     description:
-      'Monte sua folha de 30 etiquetas (Pimaco 6180 · 25,4 × 66,7 mm) direto na tela: adicione imagem/logo e texto, ajuste ao centro, duplique para todas as 30 ou clique em etiquetas específicas para editar individualmente.',
+      'Monte etiquetas (Pimaco 6180/30, 6187/80, 6093/24), folhas de fotos ou medidas personalizadas com texto em Markdown, posicionamento e recorte livre de imagens, duplicação e modelos salvos no PC.',
     icon: 'Tag',
     accent: '234 88 12',
     category: 'Gráfica',
     busca: [
       'criar etiqueta',
       'etiqueta 30',
+      'etiqueta 80',
       'pimaco 6180',
+      'pimaco 6187',
+      'folha de fotos',
       'etiqueta com texto',
       'etiqueta com logo',
       'duplicar etiqueta',
@@ -324,7 +327,7 @@ export const ETIQUETAS: Tool[] = [
     acceptLabel: 'montagem visual',
     multiple: false,
     semArquivo: true,
-    cta: 'Gerar folha de 30 etiquetas (PDF)',
+    cta: 'Gerar folha em PDF',
     fields: [
       {
         key: 'deslocaXmm',

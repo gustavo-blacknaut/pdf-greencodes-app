@@ -67,10 +67,7 @@ export function OpcoesDeImpressao({
   return (
     <div className="card h-fit p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold tracking-tight">Imprimir</p>
-        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand">
-          Modo rápido Adobe
-        </span>
+        <p className="text-sm font-semibold tracking-tight">Configurações de impressão</p>
       </div>
 
       <div className="mt-3.5 space-y-3">
@@ -125,15 +122,24 @@ export function OpcoesDeImpressao({
                   onChange={(e) => onMudar('copias', Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-                <input
-                  type="checkbox"
-                  checked={opcoes.colorido === false}
-                  onChange={(e) => onMudar('colorido', !e.target.checked)}
-                  className="h-3.5 w-3.5 accent-brand"
-                />
-                Tons de cinza (P&amp;B)
-              </label>
+              <div className="flex rounded-lg border border-line p-0.5">
+                {([
+                  ['Colorido', true],
+                  ['P&B', false],
+                ] as const).map(([label, val]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => onMudar('colorido', val)}
+                    className={cx(
+                      'flex-1 rounded-md px-2 py-1 text-xs font-medium transition',
+                      (opcoes.colorido !== false) === val ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -345,16 +351,17 @@ export function OpcoesDeImpressao({
           </div>
 
           <div>
-            <label htmlFor="dpi" className="field-label">Velocidade e qualidade</label>
+            <label htmlFor="dpi" className="field-label">Resolução e qualidade de impressão</label>
             <select
               id="dpi"
               className={cx(campo, 'mt-1')}
               value={String(opcoes.dpi ?? 300)}
               onChange={(e) => onMudar('dpi', Number(e.target.value))}
             >
-              <option value="150">Rápida — 150 DPI (documentos comuns)</option>
-              <option value="300">Padrão Adobe — 300 DPI (rápida e nítida)</option>
-              <option value="600">Alta precisão — 600 DPI (fotos e arte fina)</option>
+              <option value="150">Rápida — 150 DPI (rascunho / documentos)</option>
+              <option value="300">Normal — 300 DPI (equilibrada e nítida)</option>
+              <option value="600">Alta — 600 DPI (fotos e detalhes finos)</option>
+              <option value="1200">Máxima — 1200 DPI (impressoras compatíveis)</option>
             </select>
           </div>
         </div>
