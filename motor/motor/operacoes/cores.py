@@ -101,19 +101,33 @@ def tabela_de_niveis(preto: int, branco: int) -> bytes:
 
 
 def em_cinza_com_contraste(pixels: pymupdf.Pixmap) -> pymupdf.Pixmap:
-    """Cinza com preto de verdade e branco de verdade.
+    """Cinza nítido para impressão: preto firme, meios-tons vivos e fundo branco limpo.
 
-    Foto colorida convertida direto vira um cinza chapado: a cor carregava o
-    contraste, e sem ela sobra meio-tom no meio da faixa. Aqui as pontas da
-    imagem sao esticadas ate o preto e o branco, o que devolve o contraste
-    sem inventar detalhe nenhum — e o mesmo que o "niveis automaticos" de um
-    editor de foto. O meio-tom continua todo la.
+    Estica as pontas quando a página é lavada, aplica um leve reforço de gama
+    para texto claro não sair apagado na impressora e limpa o branco do papel
+    (tons >= 246 viram 255) para não sujar a folha.
     """
     cinza = em_cinza(pixels)
     preto, branco = _percentis(cinza.samples, 0.005, 0.995)
-    if preto <= 2 and branco >= 252:
-        return cinza  # a imagem ja usa a faixa inteira
-    esticados = cinza.samples.translate(tabela_de_niveis(preto, branco))
+    p_eff = preto if preto > 2 else 0
+    b_eff = branco if branco < 252 else 248
+    faixa = max(8, b_eff - p_eff)
+
+    tabela = bytearray(256)
+    for tom in range(256):
+        if tom <= p_eff:
+            tabela[tom] = 0
+        elif tom >= b_eff:
+            tabela[tom] = 255
+        else:
+            norm = (tom - p_eff) / faixa
+            # Leve reforço de gama (1.18) + curva S suave para dar corpo e nitidez
+            escurecido = norm ** 1.18
+            do_meio = escurecido - 0.5
+            s = escurecido + 0.18 * do_meio * (1 - 4 * do_meio * do_meio)
+            tabela[tom] = max(0, min(255, round(s * 255)))
+
+    esticados = cinza.samples.translate(bytes(tabela))
     return pymupdf.Pixmap(pymupdf.csGRAY, cinza.width, cinza.height, esticados, False)
 
 

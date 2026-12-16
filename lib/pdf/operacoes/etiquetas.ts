@@ -413,10 +413,28 @@ export async function businessCards(ctx: RunContext): Promise<RunResult> {
   });
 }
 
-/** Etiqueta e adesivo: mesma montagem, medida livre. */
+const FOTOS_NA_FOLHA: Record<string, [number, number, string]> = {
+  'foto-3x4': [30, 40, 'Foto 3×4 cm'],
+  'foto-10x15': [100, 150, 'Foto 10×15 cm'],
+  'foto-13x18': [130, 180, 'Foto 13×18 cm'],
+  'foto-15x20': [150, 200, 'Foto 15×20 cm'],
+};
+
+/** Etiqueta, adesivo ou folha de fotos: Pimaco ou grade calculada. */
 export async function labels(ctx: RunContext): Promise<RunResult> {
-  const modelo = MODELOS_DE_ETIQUETA[String(ctx.options.modelo ?? '') as keyof typeof MODELOS_DE_ETIQUETA];
+  const chave = String(ctx.options.modelo ?? '');
+  const modelo = MODELOS_DE_ETIQUETA[chave as keyof typeof MODELOS_DE_ETIQUETA];
   if (modelo) return imporModelo(ctx, modelo);
+
+  const foto = FOTOS_NA_FOLHA[chave];
+  if (foto) {
+    return imporGrade(ctx, {
+      itemL: mmParaPt(foto[0]),
+      itemA: mmParaPt(foto[1]),
+      sufixo: 'fotos',
+      oQueE: foto[2],
+    });
+  }
 
   return imporGrade(ctx, {
     itemL: mmParaPt(limitar(ctx.options.larguraMm, 5, 400, 50)),

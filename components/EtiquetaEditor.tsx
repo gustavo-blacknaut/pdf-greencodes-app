@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Crop, Palette, RotateCcw, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { Check, Crop, Palette, RotateCcw, Save, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { decodificarImagem } from '@/lib/imagem/decodificar';
 import { limitar, mover, recorteInteiro, redimensionar, type Alca, type Medida, type Recorte } from '@/lib/imagem/recorte';
 import { pareceSerImagem } from '@/lib/pdf/guards';
@@ -73,6 +73,7 @@ export function PainelEtiquetas({
   const [corDetectada, setCorDetectada] = useState('#ffffff');
   const [zoom, setZoom] = useState(100);
   const [aberto, setAberto] = useState(true);
+  const [salvoOk, setSalvoOk] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement | null>(null);
@@ -82,9 +83,52 @@ export function PainelEtiquetas({
   const arquivo = imagens[Math.min(indice, Math.max(0, imagens.length - 1))];
   const modelo = String(opcoes.modelo ?? '6180');
   const redonda = modelo === '6093';
+  const ehPimaco = modelo === '6093' || modelo === '6180' || modelo === '6187';
   const preenchimento = String(opcoes.preenchimentoFundo ?? (redonda ? 'auto' : 'nenhum'));
   const corFundo = String(opcoes.corFundo ?? '#ffffff');
   const escalaConteudo = Number(opcoes.escalaConteudo ?? (redonda && preenchimento !== 'nenhum' ? 76 : 100));
+
+  // Carrega calibração de deslocamento da impressora salva para este modelo Pimaco.
+  useEffect(() => {
+    if (!ehPimaco) return;
+    try {
+      const bruto = localStorage.getItem(`greencodes:calibracao:${modelo}`);
+      if (!bruto) return;
+      const salvas = JSON.parse(bruto) as Record<string, number>;
+      for (const chave of ['deslocaXmm', 'deslocaYmm', 'bordaEsquerdaMm', 'alturaArteMm', 'coluna2Mm', 'coluna3Mm', 'coluna4Mm']) {
+        if (typeof salvas[chave] === 'number' && Number.isFinite(salvas[chave])) {
+          onChange(chave, salvas[chave]);
+        }
+      }
+    } catch { /* ignora */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelo]);
+
+  const salvarCalibracaoMaquina = () => {
+    if (!ehPimaco) return;
+    try {
+      const dados: Record<string, number> = {
+        deslocaXmm: Number(opcoes.deslocaXmm ?? 0),
+        deslocaYmm: Number(opcoes.deslocaYmm ?? 0),
+      };
+      if (redonda) {
+        dados.bordaEsquerdaMm = Number(opcoes.bordaEsquerdaMm ?? 2);
+        dados.alturaArteMm = Number(opcoes.alturaArteMm ?? 0);
+        dados.coluna2Mm = Number(opcoes.coluna2Mm ?? -0.7);
+        dados.coluna3Mm = Number(opcoes.coluna3Mm ?? -1.3);
+        dados.coluna4Mm = Number(opcoes.coluna4Mm ?? -2);
+      }
+      localStorage.setItem(`greencodes:calibracao:${modelo}`, JSON.stringify(dados));
+      setSalvoOk(true);
+      window.setTimeout(() => setSalvoOk(false), 2000);
+    } catch { /* ignora */ }
+  };
+
+  const ajustarDeslocamento = (chave: 'deslocaXmm' | 'deslocaYmm', delta: number) => {
+    const atual = Number(opcoes[chave] ?? 0);
+    const novo = Math.max(-10, Math.min(10, Math.round((atual + delta) * 10) / 10));
+    onChange(chave, novo);
+  };
 
   const recorteAtual = useMemo(() => {
     if (!arquivo || !medida) return null;
@@ -211,6 +255,37 @@ export function PainelEtiquetas({
   return (
     <div className="space-y-4">
       <QuantidadesEtiquetas arquivos={arquivos} opcoes={opcoes} onChange={(k, v) => onChange(k, v)} disabled={disabled} />
+
+      {/* Calibração rápida do deslocamento da impressora (salva no PC por modelo Pimaco) */}
+      {ehPimaco && (
+        <div className="rounded-xl border border-line bg-bg/40 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold">Calibração da impressora (Pimaco {modelo})</p>
+              <p className="text-[11px] text-muted">Compensa o puxar da máquina e fica salvo para as próximas folhas.</p>
+            </div>
+            <button type="button" disabled={disabled} onClick={salvarCalibracaoMaquina} className="btn-ghost px-2.5 py-1 text-xs">
+              {salvoOk ? <><Check className="h-3.5 w-3.5 text-emerald-500" /> Salvo!</> : <><Save className="h-3.5 w-3.5" /> Salvar calibração</>}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="flex items-center justify-between rounded-lg border border-line/70 bg-surface/60 px-2 py-1">
+              <span className="text-muted">Horiz: <strong className="text-ink tabular-nums">{Number(opcoes.deslocaXmm ?? 0).toFixed(1)} mm</strong></span>
+              <div className="flex gap-1">
+                <button type="button" disabled={disabled} onClick={() => ajustarDeslocamento('deslocaXmm', -0.5)} className="rounded border border-line px-1.5 py-0.5 hover:bg-elevated">-0,5</button>
+                <button type="button" disabled={disabled} onClick={() => ajustarDeslocamento('deslocaXmm', 0.5)} className="rounded border border-line px-1.5 py-0.5 hover:bg-elevated">+0,5</button>
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-line/70 bg-surface/60 px-2 py-1">
+              <span className="text-muted">Vert: <strong className="text-ink tabular-nums">{Number(opcoes.deslocaYmm ?? 0).toFixed(1)} mm</strong></span>
+              <div className="flex gap-1">
+                <button type="button" disabled={disabled} onClick={() => ajustarDeslocamento('deslocaYmm', -0.5)} className="rounded border border-line px-1.5 py-0.5 hover:bg-elevated">-0,5</button>
+                <button type="button" disabled={disabled} onClick={() => ajustarDeslocamento('deslocaYmm', 0.5)} className="rounded border border-line px-1.5 py-0.5 hover:bg-elevated">+0,5</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {imagens.length > 0 && arquivo && (
         <div className="rounded-xl border border-line bg-bg/40 p-3.5 space-y-3">
@@ -353,6 +428,9 @@ export function PainelEtiquetas({
                             onPointerMove={arrastar}
                             onPointerUp={soltar}
                           >
+                            {redonda && (
+                              <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-dashed border-amber-300/90 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.45)]" />
+                            )}
                             {ALCAS.map(({ alca, classe, cursor }) => (
                               <span
                                 key={alca}

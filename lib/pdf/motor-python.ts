@@ -130,6 +130,20 @@ const NO_PYTHON: Record<string, Traducao> = {
     },
   },
 
+  'word-to-pdf': {
+    acao: 'word-para-pdf',
+    rotulo: 'Convertendo Word para PDF',
+    aceita: (ctx) => ctx.files.length === 1,
+  },
+
+  'pdf-to-word': {
+    acao: 'pdf-para-word',
+    rotulo: 'Convertendo PDF para Word',
+    // Usa o motor nativo (Microsoft Word COM ou PyMuPDF rico com fontes/imagens)
+    // exceto quando o usuário força OCR em todas as páginas digitalizadas.
+    aceita: (ctx) => ctx.files.length === 1 && ctx.options.ocr !== 'sempre',
+  },
+
   'black-tones': {
     acao: 'tons-de-preto',
     rotulo: 'Escurecendo',

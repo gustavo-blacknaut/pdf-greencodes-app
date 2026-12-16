@@ -1,18 +1,14 @@
 ﻿'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
-  ArrowLeft,
   Loader2,
   Lock,
   Plus,
   RotateCcw,
-  Sparkles,
   X,
-  Zap,
 } from 'lucide-react';
 import { Dropzone } from './Dropzone';
 import { useColarArquivos } from './useColarArquivos';
@@ -29,7 +25,8 @@ import { PdfEditor } from './PdfEditor';
 import { RecorteDaImagem, type RecorteDeArquivo } from './RecorteDaImagem';
 import { RegistroDeProgresso, type LinhaDoRegistro } from './RegistroDeProgresso';
 import { ResultPanel } from './ResultPanel';
-import { ToolIcon } from './ToolIcon';
+import { ToolHeader } from './ToolHeader';
+import { PreviaEscurecer } from './PreviaEscurecer';
 import { atividade } from '@/lib/atividade';
 import { DEFAULT_TTL_MS, SEM_PRAZO, vault } from '@/lib/ephemeral';
 import {
@@ -74,7 +71,20 @@ const nextId = () => `f${(counter += 1)}_${Date.now().toString(36)}`;
 
 export function ToolWorkspace({ tool }: { tool: Tool }) {
   const [items, setItems] = useState<ArquivoNaFila[]>([]);
-  const [options, setOptions] = useState(() => defaultOptions(tool));
+  const [options, setOptions] = useState<Record<string, string | number | boolean>>(() => {
+    const base = defaultOptions(tool);
+    if (typeof window === 'undefined') return base;
+    try {
+      const salvo = localStorage.getItem(`greencodes:padrao:${tool.slug}`);
+      if (salvo) {
+        const parsed = JSON.parse(salvo);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return { ...base, ...(parsed as Record<string, string | number | boolean>) };
+        }
+      }
+    } catch { /* ignora */ }
+    return base;
+  });
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState({ fraction: 0, label: '' });
   const [result, setResult] = useState<{ id: string; data: RunResult; elapsed: number } | null>(null);
@@ -503,13 +513,30 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
       delete semODocumento.elementos;
       // A área marcada é do arquivo que saiu: fica na imagem seguinte senão.
       delete semODocumento.recorte;
-      for (const key of Object.keys(semODocumento)) if (key.startsWith('quantidade:')) delete semODocumento[key];
+      for (const key of Object.keys(semODocumento)) {
+        if (key.startsWith('quantidade:') || key.startsWith('recorteEtiqueta:')) delete semODocumento[key];
+      }
       return semODocumento;
     });
   }
 
+  // Salva automaticamente as preferências da ferramenta para agilizar o próximo uso.
+  useEffect(() => {
+    try {
+      const senhas = new Set(tool.fields.filter((f) => f.type === 'password').map((f) => f.key));
+      const persistir: Record<string, string | number | boolean> = {};
+      for (const [k, v] of Object.entries(options)) {
+        if (senhas.has(k) || k === 'plan' || k === 'elementos' || k === 'recorte' || k === 'etiquetasJson') continue;
+        if (k.startsWith('quantidade:') || k.startsWith('recorteEtiqueta:')) continue;
+        persistir[k] = v;
+      }
+      localStorage.setItem(`greencodes:padrao:${tool.slug}`, JSON.stringify(persistir));
+    } catch { /* modo privado */ }
+  }, [options, tool.slug, tool.fields]);
+
   /** Volta as opções ao padrão da ferramenta, sem mexer nos arquivos. */
   function resetarOpcoes() {
+    try { localStorage.removeItem(`greencodes:padrao:${tool.slug}`); } catch { /* ignora */ }
     const { plan, elementos, recorte } = options;
     setOptions({
       ...defaultOptions(tool),
@@ -586,53 +613,7 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
         (tool.board || tool.editor || tool.operation === 'create-labels-30') && phase !== 'done' ? 'max-w-6xl' : 'max-w-5xl',
       )}
     >
-      <header className={cx('pb-8', noApp ? 'pt-6' : 'pt-10 sm:pt-14')}>
-        {!noApp && (
-          <Link
-            href="/#ferramentas"
-            className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" /> Todas as ferramentas
-          </Link>
-        )}
-
-        <div className={cx('flex items-start gap-4', !noApp && 'mt-5')}>
-          <span
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-line bg-elevated text-brand"
-            style={noApp ? undefined : { background: `rgb(${tool.accent} / 0.12)`, borderColor: `rgb(${tool.accent} / 0.3)` }}
-          >
-            <ToolIcon name={tool.icon} className="h-6 w-6" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tool.name}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-[15px]">{tool.description}</p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          {!noApp && (
-            <>
-              <span className="chip">
-                <Lock className="h-3.5 w-3.5" /> Roda no seu navegador
-              </span>
-              <span className="chip">
-                <Sparkles className="h-3.5 w-3.5" /> Apaga depois do download
-              </span>
-            </>
-          )}
-          <span className={cx('chip', engine === 'ready' && 'border-emerald-500/40 text-emerald-500')}>
-            {engine === 'ready' ? (
-              <>
-                <Zap className="h-3.5 w-3.5" /> Motor pronto
-              </>
-            ) : (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando motor...
-              </>
-            )}
-          </span>
-        </div>
-      </header>
+      <ToolHeader tool={tool} noApp={noApp} engine={engine} />
 
       {phase === 'done' && result ? (
         <ResultPanel
@@ -758,6 +739,7 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
             {tool.operation === 'labels' && <PainelEtiquetas arquivos={ready.map((item) => item.data!)}
               opcoes={options} disabled={phase === 'running'}
               onChange={(key, value) => setOptions((current) => ({ ...current, [key]: value }))} />}
+            {tool.operation === 'darken' && <PreviaEscurecer arquivos={ready.map((item) => item.data!)} opcoes={options} />}
             {visibleFields.length > 0 ? (
               <>
                 <div className="flex items-center gap-2">

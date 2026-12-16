@@ -47,7 +47,17 @@ export async function prepararParaImpressao(
   const folha = document.createElement('canvas');
 
   try {
+    let indices: number[] = [];
     for (let i = 1; i <= doc.numPages; i += 1) {
+      if (montagem.subconjunto === 'impares' && i % 2 === 0) continue;
+      if (montagem.subconjunto === 'pares' && i % 2 === 1) continue;
+      indices.push(i);
+    }
+    if (montagem.inverterOrdem) indices.reverse();
+    if (indices.length === 0) throw new Error('Nenhuma página selecionada para imprimir.');
+
+    for (let seq = 0; seq < indices.length; seq += 1) {
+      const i = indices[seq];
       const atual = await doc.getPage(i);
       const medida = atual.getViewport({ scale: 1 });
       const arte = {
@@ -107,11 +117,11 @@ export async function prepararParaImpressao(
       folha.width = 0;
       folha.height = 0;
 
-      await enviarFolha(i, await jpeg.arrayBuffer(), doc.numPages);
-      onProgresso?.(i, doc.numPages);
+      await enviarFolha(seq + 1, await jpeg.arrayBuffer(), indices.length);
+      onProgresso?.(seq + 1, indices.length);
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    return doc.numPages;
+    return indices.length;
   } finally {
     pagina.width = 0;
     pagina.height = 0;

@@ -8,7 +8,7 @@
 //! Quando um arquivo tem senha, nao e PDF (ex.: Word/foto) ou tem estrutura
 //! fora do padrao, devolve `Ok(None)` para cair no motor Python/PyMuPDF.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use lopdf::{Bookmark, Document, Object, ObjectId};
@@ -32,8 +32,7 @@ fn todos_pdfs_sem_senha(arquivos: &[String], senhas: &[String]) -> bool {
     if arquivos.is_empty() {
         return false;
     }
-    let tem_senha = senhas.iter().any(|s| !s.is_empty());
-    if tem_senha {
+    if senhas.iter().any(|s| !s.is_empty()) {
         return false;
     }
     arquivos.iter().all(|c| {
@@ -52,6 +51,50 @@ fn destino_com_sufixo(origem: &str, sufixo: &str, pedido_saida: Option<&str>) ->
     let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
     let pai = p.parent().unwrap_or_else(|| Path::new("."));
     pai.join(format!("{stem}-{sufixo}.pdf"))
+}
+
+/// Interpreta faixas como "1-3, 5, 8-" em indices 1-based ordenados conforme pedidos.
+pub fn parse_faixas(texto: &str, total: usize) -> Result<Vec<u32>, String> {
+    if total == 0 {
+        return Err("documento sem paginas".into());
+    }
+    let mut resultado = Vec::new();
+    for parte in texto.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some((a, b)) = parte.split_once('-') {
+            let ini: usize = if a.trim().is_empty() {
+                1
+            } else {
+                a.trim().parse().map_err(|_| format!("pagina invalida: {parte}"))?
+            };
+            let fim: usize = if b.trim().is_empty() {
+                total
+            } else {
+                b.trim().parse().map_err(|_| format!("pagina invalida: {parte}"))?
+            };
+            if ini == 0 || fim == 0 || ini > total || fim > total {
+                return Err(format!("faixa fora do documento: {parte}"));
+            }
+            if ini <= fim {
+                for p in ini..=fim {
+                    resultado.push(p as u32);
+                }
+            } else {
+                for p in (fim..=ini).rev() {
+                    resultado.push(p as u32);
+                }
+            }
+        } else {
+            let p: usize = parte.parse().map_err(|_| format!("pagina invalida: {parte}"))?;
+            if p == 0 || p > total {
+                return Err(format!("pagina fora do documento: {parte}"));
+            }
+            resultado.push(p as u32);
+        }
+    }
+    if resultado.is_empty() {
+        return Err("nenhuma pagina selecionada".into());
+    }
+    Ok(resultado)
 }
 
 /// Tenta executar a acao diretamente em Rust.
@@ -87,7 +130,7 @@ pub fn tentar_executar(app: &AppHandle, acao: &str, pedido: &Value) -> Result<Op
                 Err(_) => Ok(None),
             }
         }
-        "inverter" if arquivos.len() == 1 => {
+        "inverter" | "inverter-paginas" if arquivos.len() == 1 => {
             let destino = destino_com_sufixo(&arquivos[0], "invertido", saida);
             match inverter_pdf(&arquivos[0], &destino) {
                 Ok((paginas, bytes)) => Ok(Some(json!({
@@ -99,9 +142,43 @@ pub fn tentar_executar(app: &AppHandle, acao: &str, pedido: &Value) -> Result<Op
             }
         }
         "girar" if arquivos.len() == 1 => {
+            // Se houver filtro de paginas especificas, delega ao motor Python.
+            if opcoes.get("paginas").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
+                return Ok(None);
+            }
             let angulo = opcoes.get("angulo").and_then(Value::as_i64).unwrap_or(90) as i32;
             let destino = destino_com_sufixo(&arquivos[0], "girado", saida);
             match girar_pdf(&arquivos[0], &destino, angulo) {
+                Ok((paginas, bytes)) => Ok(Some(json!({
+                    "arquivo": destino.to_string_lossy(),
+                    "paginas": paginas,
+                    "bytes": bytes,
+                }))),
+                Err(_) => Ok(None),
+            }
+        }
+        "extrair" if arquivos.len() == 1 => {
+            let faixa = opcoes.get("paginas").and_then(Value::as_str).unwrap_or("");
+            if faixa.trim().is_empty() {
+                return Ok(None);
+            }
+            let destino = destino_com_sufixo(&arquivos[0], "paginas", saida);
+            match extrair_pdf(&arquivos[0], &destino, faixa) {
+                Ok((paginas, bytes)) => Ok(Some(json!({
+                    "arquivo": destino.to_string_lossy(),
+                    "paginas": paginas,
+                    "bytes": bytes,
+                }))),
+                Err(_) => Ok(None),
+            }
+        }
+        "remover" if arquivos.len() == 1 => {
+            let faixa = opcoes.get("paginas").and_then(Value::as_str).unwrap_or("");
+            if faixa.trim().is_empty() {
+                return Ok(None);
+            }
+            let destino = destino_com_sufixo(&arquivos[0], "sem-paginas", saida);
+            match remover_pdf(&arquivos[0], &destino, faixa) {
                 Ok((paginas, bytes)) => Ok(Some(json!({
                     "arquivo": destino.to_string_lossy(),
                     "paginas": paginas,
@@ -114,14 +191,17 @@ pub fn tentar_executar(app: &AppHandle, acao: &str, pedido: &Value) -> Result<Op
     }
 }
 
-/// Junta varios PDFs em um so, renumerando objetos sem recomprimir fluxos.
+/// Junta varios PDFs em um so, preservando a ordem exata das paginas de cada
+/// documento e sem recomprimir fluxos de imagem.
 pub fn juntar_pdfs<F>(caminhos: &[String], destino: &Path, mut progresso: F) -> Result<(usize, u64), String>
 where
     F: FnMut(f64, &str),
 {
     let total = caminhos.len();
     let mut max_id: u32 = 1;
-    let mut documents_pages: BTreeMap<ObjectId, Object> = BTreeMap::new();
+    // Vec preserva a ordem exata das paginas (BTreeMap por ObjectId podia
+    // embaralhar documentos cujos IDs internos nao seguiam a ordem das paginas).
+    let mut documents_pages: Vec<(ObjectId, Object)> = Vec::new();
     let mut documents_objects: BTreeMap<ObjectId, Object> = BTreeMap::new();
     let mut document = Document::with_version("1.5");
     let mut total_paginas: usize = 0;
@@ -156,7 +236,7 @@ where
                 primeiro = true;
             }
             if let Ok(obj) = doc.get_object(object_id) {
-                documents_pages.insert(object_id, obj.to_owned());
+                documents_pages.push((object_id, obj.to_owned()));
             }
         }
         documents_objects.extend(doc.objects);
@@ -197,7 +277,7 @@ where
     let (pages_id, pages_obj) = pages_object.ok_or("arvore de paginas ausente")?;
     let (catalog_id, catalog_obj) = catalog_object.ok_or("catalogo ausente")?;
 
-    for (object_id, object) in documents_pages.iter() {
+    for (object_id, object) in &documents_pages {
         if let Ok(dictionary) = object.as_dict() {
             let mut dictionary = dictionary.clone();
             dictionary.set("Parent", pages_id);
@@ -211,8 +291,8 @@ where
         dictionary.set(
             "Kids",
             documents_pages
-                .keys()
-                .map(|&id| Object::Reference(id))
+                .iter()
+                .map(|(id, _)| Object::Reference(*id))
                 .collect::<Vec<_>>(),
         );
         document.objects.insert(pages_id, Object::Dictionary(dictionary));
@@ -238,6 +318,56 @@ where
     let bytes = std::fs::metadata(destino).map(|m| m.len()).unwrap_or(0);
     progresso(1.0, "Pronto");
     Ok((total_paginas, bytes))
+}
+
+fn salvar_subconjunto(mut doc: Document, destino: &Path, manter: &[u32]) -> Result<(usize, u64), String> {
+    let mapa = doc.get_pages();
+    let todas: Vec<u32> = mapa.keys().copied().collect();
+    let conjunto_manter: HashSet<u32> = manter.iter().copied().collect();
+    let apagar: Vec<u32> = todas.into_iter().filter(|p| !conjunto_manter.contains(p)).collect();
+    if !apagar.is_empty() {
+        doc.delete_pages(&apagar);
+    }
+    // Se houver repeticao ou reordenacao customizada na faixa, delega ao fallback.
+    let mut ordenado = manter.to_vec();
+    ordenado.sort_unstable();
+    ordenado.dedup();
+    if ordenado.len() != manter.len() || ordenado != manter {
+        return Err("reordenacao ou repeticao na faixa".into());
+    }
+    doc.prune_objects();
+    if let Some(pai) = destino.parent() {
+        let _ = std::fs::create_dir_all(pai);
+    }
+    doc.save(destino).map_err(|e| e.to_string())?;
+    let bytes = std::fs::metadata(destino).map(|m| m.len()).unwrap_or(0);
+    Ok((manter.len(), bytes))
+}
+
+/// Extrai as paginas pedidas diretamente em Rust.
+pub fn extrair_pdf(origem: &str, destino: &Path, faixa: &str) -> Result<(usize, u64), String> {
+    let doc = Document::load(origem).map_err(|e| e.to_string())?;
+    if doc.is_encrypted() {
+        return Err("arquivo criptografado".into());
+    }
+    let total = doc.get_pages().len();
+    let escolhidas = parse_faixas(faixa, total)?;
+    salvar_subconjunto(doc, destino, &escolhidas)
+}
+
+/// Remove as paginas pedidas diretamente em Rust.
+pub fn remover_pdf(origem: &str, destino: &Path, faixa: &str) -> Result<(usize, u64), String> {
+    let doc = Document::load(origem).map_err(|e| e.to_string())?;
+    if doc.is_encrypted() {
+        return Err("arquivo criptografado".into());
+    }
+    let total = doc.get_pages().len();
+    let excluir: HashSet<u32> = parse_faixas(faixa, total)?.into_iter().collect();
+    let manter: Vec<u32> = (1..=total as u32).filter(|p| !excluir.contains(p)).collect();
+    if manter.is_empty() {
+        return Err("nao e possivel remover todas as paginas".into());
+    }
+    salvar_subconjunto(doc, destino, &manter)
 }
 
 /// Inverte a ordem das paginas de um PDF diretamente em Rust.
@@ -307,12 +437,12 @@ mod testes {
         let mut doc = Document::with_version("1.5");
         let pages_id = doc.new_object_id();
         let mut kids = Vec::new();
-        for _ in 0..paginas {
+        for i in 0..paginas {
             let content_id = doc.add_object(Stream::new(dictionary! {}, vec![]));
             let page_id = doc.add_object(dictionary! {
                 "Type" => "Page",
                 "Parent" => pages_id,
-                "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+                "MediaBox" => vec![0.into(), 0.into(), (500 + i as i64 * 10).into(), 842.into()],
                 "Contents" => content_id,
             });
             kids.push(page_id.into());
@@ -332,7 +462,7 @@ mod testes {
     }
 
     #[test]
-    fn junta_dois_pdfs_em_rust() {
+    fn junta_dois_pdfs_em_rust_na_ordem_certa() {
         let dir = std::env::temp_dir().join(format!("greencodes-rust-pdf-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let a = dir.join("a.pdf");
@@ -351,6 +481,26 @@ mod testes {
         assert!(bytes > 0);
         let aberto = Document::load(&saida).unwrap();
         assert_eq!(aberto.get_pages().len(), 5);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extrai_e_remove_paginas_em_rust() {
+        let dir = std::env::temp_dir().join(format!("greencodes-rust-ext-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let a = dir.join("a.pdf");
+        let ext = dir.join("ext.pdf");
+        let rem = dir.join("rem.pdf");
+        criar_pdf_teste(&a, 5);
+
+        let (p_ext, _) = extrair_pdf(&a.to_string_lossy(), &ext, "1-2, 5").unwrap();
+        assert_eq!(p_ext, 3);
+        assert_eq!(Document::load(&ext).unwrap().get_pages().len(), 3);
+
+        let (p_rem, _) = remover_pdf(&a.to_string_lossy(), &rem, "2, 4").unwrap();
+        assert_eq!(p_rem, 3);
+        assert_eq!(Document::load(&rem).unwrap().get_pages().len(), 3);
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -8,9 +8,11 @@ import {
   CheckSquare,
   Copy,
   CopyPlus,
+  Download,
   ImagePlus,
   Trash2,
   Type,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -53,7 +55,9 @@ export function CriadorEtiquetas30({
   );
   const [selecionadas, setSelecionadas] = useState<number[]>([0]);
   const [cacheImg, setCacheImg] = useState<Record<string, HTMLImageElement>>({});
+  const [quantidadeDuplicar, setQuantidadeDuplicar] = useState(5);
   const inputImgRef = useRef<HTMLInputElement | null>(null);
+  const inputModeloRef = useRef<HTMLInputElement | null>(null);
   const previewGrandeRef = useRef<HTMLCanvasElement | null>(null);
 
   const principal = selecionadas[0] ?? 0;
@@ -101,6 +105,43 @@ export function CriadorEtiquetas30({
     const destino = alvo >= 0 ? alvo : Math.min(TOTAL_ETIQUETAS - 1, principal + 1);
     setItens((prev) => prev.map((it, i) => (i === destino ? { ...molde } : it)));
     setSelecionadas([destino]);
+  };
+
+  const duplicarNVezes = () => {
+    const qtd = Math.max(1, Math.min(30, quantidadeDuplicar));
+    const molde = { ...atual, ativa: true };
+    setItens((prev) =>
+      prev.map((it, i) => (i >= principal && i < Math.min(TOTAL_ETIQUETAS, principal + qtd) ? { ...molde } : it)),
+    );
+  };
+
+  const salvarModelo = () => {
+    const blob = new Blob([JSON.stringify(itens, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modelo-etiquetas-30.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const carregarModelo = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const normalizados = Array.from({ length: TOTAL_ETIQUETAS }, (_, i) => ({
+            ...etiqueta30Padrao(),
+            ...(parsed[i] ?? { ativa: false }),
+          }));
+          setItens(normalizados);
+          setSelecionadas([0]);
+        }
+      } catch { /* arquivo inválido */ }
+    };
+    reader.readAsText(file);
   };
 
   const limparSelecionadas = () => {
@@ -309,20 +350,48 @@ export function CriadorEtiquetas30({
             </label>
           </div>
 
-          {/* Ações de duplicação */}
-          <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-            <button type="button" disabled={disabled} onClick={aplicarEmTodas} className="btn-primary px-3 py-1.5 text-xs">
-              <Copy className="h-3.5 w-3.5" /> Duplicar para todas as 30
-            </button>
-            <button type="button" disabled={disabled} onClick={duplicarParaProxima} className="btn-ghost px-3 py-1.5 text-xs">
-              <CopyPlus className="h-3.5 w-3.5" /> Duplicar na próxima
-            </button>
-            <button type="button" disabled={disabled} onClick={() => setSelecionadas(Array.from({ length: TOTAL_ETIQUETAS }, (_, i) => i))} className="btn-ghost px-2.5 py-1.5 text-xs">
-              <CheckSquare className="h-3.5 w-3.5" /> Selecionar todas
-            </button>
-            <button type="button" disabled={disabled} onClick={limparSelecionadas} className="btn-ghost px-2.5 py-1.5 text-xs text-rose-400">
-              <Trash2 className="h-3.5 w-3.5" /> Limpar vaga
-            </button>
+          {/* Ações de duplicação e modelo */}
+          <div className="space-y-2 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={disabled} onClick={aplicarEmTodas} className="btn-primary px-3 py-1.5 text-xs">
+                <Copy className="h-3.5 w-3.5" /> Duplicar para todas as 30
+              </button>
+              <button type="button" disabled={disabled} onClick={duplicarParaProxima} className="btn-ghost px-3 py-1.5 text-xs">
+                <CopyPlus className="h-3.5 w-3.5" /> Próxima vaga
+              </button>
+              <div className="flex items-center gap-1 rounded-lg border border-line px-2 py-1">
+                <input
+                  type="number" min={1} max={30} value={quantidadeDuplicar}
+                  aria-label="Quantidade para duplicar"
+                  onChange={(e) => setQuantidadeDuplicar(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                  className="w-11 bg-transparent text-xs text-center outline-none"
+                />
+                <button type="button" disabled={disabled} onClick={duplicarNVezes} className="text-xs font-medium text-brand hover:underline">
+                  Repetir N×
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={disabled} onClick={() => setSelecionadas(Array.from({ length: TOTAL_ETIQUETAS }, (_, i) => i))} className="btn-ghost px-2.5 py-1.5 text-xs">
+                <CheckSquare className="h-3.5 w-3.5" /> Selecionar todas
+              </button>
+              <button type="button" disabled={disabled} onClick={limparSelecionadas} className="btn-ghost px-2.5 py-1.5 text-xs text-rose-400">
+                <Trash2 className="h-3.5 w-3.5" /> Limpar vaga
+              </button>
+              <button type="button" disabled={disabled} onClick={salvarModelo} className="btn-ghost ml-auto px-2.5 py-1.5 text-xs">
+                <Download className="h-3.5 w-3.5" /> Salvar modelo
+              </button>
+              <input
+                ref={inputModeloRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => { carregarModelo(e.target.files?.[0]); e.target.value = ''; }}
+              />
+              <button type="button" disabled={disabled} onClick={() => inputModeloRef.current?.click()} className="btn-ghost px-2.5 py-1.5 text-xs">
+                <Upload className="h-3.5 w-3.5" /> Abrir modelo
+              </button>
+            </div>
           </div>
         </div>
 

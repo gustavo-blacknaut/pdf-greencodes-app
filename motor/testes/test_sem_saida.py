@@ -58,6 +58,7 @@ FORA = {
     "informar",       # so le e conta
     "ler-metadados",  # so le
     "desenhar",       # recebe uma pagina ja desenhada pela tela
+    "word-para-pdf",  # recebe .doc/.docx, nao PDF
     "imagem-para-pdf",  # entrada e imagem
     "folha-de-fotos",   # entrada e foto
     "desbloquear",    # entrada e um PDF com senha

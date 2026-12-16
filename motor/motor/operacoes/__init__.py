@@ -30,6 +30,7 @@ from .otimizar import comprimir, reparar
 from .pagina import cortar, dividir_paginas, livreto, redimensionar, varias_por_folha
 from .renderizar_impressao import renderizar_impressao
 from .seguranca import desbloquear, proteger
+from .word_conv import pdf_para_word, word_para_pdf
 
 ACOES = {
     "informar": informar,
@@ -41,6 +42,8 @@ ACOES = {
     "desenhar": desenhar,
     "escurecer": escurecer_pdf,
     "renderizar-impressao": renderizar_impressao,
+    "word-para-pdf": word_para_pdf,
+    "pdf-para-word": pdf_para_word,
     "comprimir": comprimir,
     "reparar": reparar,
     "juntar": juntar,

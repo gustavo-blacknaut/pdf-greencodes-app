@@ -80,9 +80,12 @@ describe('quais ferramentas atravessam', () => {
   it('deixa no TypeScript o que o motor não sabe fazer', () => {
     // `ocr` e o editor não existem do lado de lá; `protect` existe, mas só
     // com senha — as permissões de impressão e cópia se perderiam.
-    for (const id of ['ocr', 'edit', 'protect', 'pdf-to-word', 'unlock']) {
+    for (const id of ['ocr', 'edit', 'protect', 'unlock']) {
       expect(temMotorPython(id, contexto()), id).toBe(false);
     }
+    expect(temMotorPython('pdf-to-word', contexto({ options: { ocr: 'sempre' } }))).toBe(false);
+    expect(temMotorPython('pdf-to-word', contexto())).toBe(true);
+    expect(temMotorPython('word-to-pdf', contexto())).toBe(true);
   });
 
   it('só desce o modo de dividir que o motor cobre', () => {

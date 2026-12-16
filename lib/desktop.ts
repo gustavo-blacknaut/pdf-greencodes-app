@@ -561,6 +561,8 @@ export function montagemDe(opcoes: OpcoesImpressao = {}): Montagem {
     negativo: opcoes.negativo,
     marcasCorte: opcoes.marcasCorte,
     marcasRegistro: opcoes.marcasRegistro,
+    subconjunto: opcoes.subconjunto,
+    inverterOrdem: opcoes.inverterOrdem,
   };
 }
 

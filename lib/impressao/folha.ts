@@ -69,6 +69,10 @@ export type Montagem = {
   borda?: BordaDaImpressora;
   /** Brilho, contraste, cor, nitidez e giro desta arte. */
   ajustes?: Ajustes;
+  /** Subconjunto (estilo Adobe): todas, ímpares ou pares. */
+  subconjunto?: 'todas' | 'impares' | 'pares';
+  /** Imprime de trás para frente. */
+  inverterOrdem?: boolean;
 };
 
 /** O que a arte mede de verdade, em milímetros. */
