@@ -13,9 +13,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   crc16,
+  ehCpfValido,
   identificadorValido,
   montarConteudo,
   montarPix,
+  normalizarChavePix,
   normalizarValor,
   telefoneInternacional,
   TIPOS,
@@ -262,6 +264,25 @@ describe('PIX: o código', () => {
 
   it('pelo montarConteudo dá o mesmo resultado', () => {
     expect(montarConteudo('pix', { ...base, valor: '10,00' })).toBe(montarPix({ ...base, valor: '10,00' }));
+  });
+
+  it('identifica CPF válido e adiciona +55 quando for telefone', () => {
+    expect(ehCpfValido('52998224725')).toBe(true);
+    expect(ehCpfValido('31995998009')).toBe(false);
+
+    // CPF válido permanece sem +55 (somente dígitos)
+    expect(normalizarChavePix('529.982.247-25')).toBe('52998224725');
+    expect(montarPix({ ...base, chave: '529.982.247-25' })).toContain('011152998224725');
+
+    // Telefone (não é CPF) recebe +55 automaticamente
+    expect(normalizarChavePix('31995998009')).toBe('+5531995998009');
+    expect(normalizarChavePix('(31) 99599-8009')).toBe('+5531995998009');
+    expect(normalizarChavePix('+55 31 99599-8009')).toBe('+5531995998009');
+    expect(montarPix({ ...base, chave: '31995998009' })).toContain('0114+5531995998009');
+
+    // CNPJ, e-mail e chave aleatória não ganham +55
+    expect(normalizarChavePix('11.222.333/0001-81')).toBe('11222333000181');
+    expect(normalizarChavePix('loja@exemplo.com')).toBe('loja@exemplo.com');
   });
 });
 

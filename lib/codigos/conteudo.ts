@@ -163,6 +163,52 @@ export function montarConteudo(tipo: TipoDeConteudo, campos: Campos): string {
  * na mão: sem o `6304` na conta, o código sai com verificador errado, o banco
  * recusa, e nada na tela explica por quê.
  */
+/** Valida dígitos verificadores de um CPF brasileiro (11 dígitos). */
+export function ehCpfValido(valor: string): boolean {
+  const d = soDigitos(valor);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  let soma = 0;
+  for (let i = 0; i < 9; i += 1) soma += Number(d[i]) * (10 - i);
+  let r = (soma * 10) % 11;
+  if (r === 10) r = 0;
+  if (r !== Number(d[9])) return false;
+
+  soma = 0;
+  for (let i = 0; i < 10; i += 1) soma += Number(d[i]) * (11 - i);
+  r = (soma * 10) % 11;
+  if (r === 10) r = 0;
+  return r === Number(d[10]);
+}
+
+/**
+ * Normaliza a chave PIX conforme a norma do Banco Central:
+ * - E-mail e chave aleatória (EVP) passam intactos.
+ * - CNPJ (14 dígitos) fica só com dígitos.
+ * - Número de 11 dígitos: confere se é CPF válido; se NÃO for CPF (ou vier com parênteses de DDD),
+ *   trata como telefone e adiciona `+55` automaticamente.
+ * - Telefone de 10 dígitos ou 12–13 dígitos começando com 55 recebe `+55` / `+`.
+ */
+export function normalizarChavePix(entrada: string): string {
+  const limpa = String(entrada ?? '').trim();
+  if (!limpa) return '';
+  if (limpa.includes('@') || /[a-zA-Z]/.test(limpa)) return limpa;
+  if (limpa.startsWith('+')) return `+${soDigitos(limpa)}`;
+
+  if (/^[\d.\-/\s()]+$/.test(limpa)) {
+    const digitos = soDigitos(limpa);
+    if (digitos.length === 14) return digitos;
+    if (digitos.length === 11) {
+      if (!limpa.includes('(') && ehCpfValido(digitos)) return digitos;
+      return `+55${digitos}`;
+    }
+    if (digitos.length === 10) return `+55${digitos}`;
+    if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')) {
+      return `+${digitos}`;
+    }
+  }
+  return limpa;
+}
+
 export function montarPix(dados: {
   chave: string;
   nome: string;
@@ -170,7 +216,7 @@ export function montarPix(dados: {
   valor?: string;
   identificador?: string;
 }): string {
-  const chave = String(dados.chave ?? '').trim();
+  const chave = normalizarChavePix(String(dados.chave ?? ''));
   if (!chave) throw new Error('Escreva a chave PIX de quem recebe.');
 
   // Nome e cidade têm teto na norma. Cortar aqui é melhor que o banco

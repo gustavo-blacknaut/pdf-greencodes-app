@@ -3,16 +3,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Check, CheckSquare, Copy, CopyPlus,
-  Edit3, FolderOpen, ImagePlus, Italic, Save, Strikethrough, Trash2, Underline, X,
+  Edit3, FolderOpen, ImagePlus, Italic, Maximize2, Minimize2, Move, Save,
+  Strikethrough, Trash2, Underline, X,
 } from 'lucide-react';
 import {
   desenharEtiqueta30NoCanvas, etiqueta30Padrao,
   type AlinhamentoH, type AlinhamentoV, type Etiqueta30Item, type PosicaoImagem,
 } from '@/lib/pdf/operacoes/etiquetas30';
 import {
-  CONFIGS_PREDEFINIDAS, MEDIDAS_PAPEL_MM, duplicarModeloPersistente, excluirModeloPersistente,
+  CONFIGS_PREDEFINIDAS, duplicarModeloPersistente, excluirModeloPersistente,
   listarModelosSalvos, renomearModeloPersistente, salvarModeloPersistente,
-  type ConfigFolhaEtiqueta, type ModeloSalvo, type PapelFolha,
+  type ConfigFolhaEtiqueta, type ModeloSalvo,
 } from '@/lib/etiquetas/modelos';
 import { cx } from '@/lib/utils';
 
@@ -23,19 +24,29 @@ const FONTES = [
   { label: 'Monospace', valor: '"Courier New", monospace' },
 ];
 
+type TipoPimaco = '6180' | '6187' | '6093';
+
+const MODELOS_PIMACO: [TipoPimaco, string][] = [
+  ['6180', 'Pimaco 30 (6180)'],
+  ['6187', 'Pimaco 80 (6187)'],
+  ['6093', 'Pimaco 24 Redonda (6093)'],
+];
+
 const MiniaturaEtiqueta = React.memo(function MiniaturaEtiqueta({
   item, imagem, redonda,
 }: { item: Etiqueta30Item; imagem: HTMLImageElement | null; redonda: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     if (!ref.current) return;
+    const w = redonda ? 140 : 160;
+    const h = redonda ? 140 : 64;
     if (!item.ativa) {
-      ref.current.width = 160;
-      ref.current.height = 64;
-      ref.current.getContext('2d')?.clearRect(0, 0, 160, 64);
+      ref.current.width = w;
+      ref.current.height = h;
+      ref.current.getContext('2d')?.clearRect(0, 0, w, h);
       return;
     }
-    desenharEtiqueta30NoCanvas(ref.current, item, imagem, 160, redonda ? 160 : 64, redonda);
+    desenharEtiqueta30NoCanvas(ref.current, item, imagem, w, h, redonda);
   }, [item, imagem, redonda]);
   return <canvas ref={ref} className="block h-full w-full rounded-sm" />;
 });
@@ -55,7 +66,6 @@ export function CriadorEtiquetas30({
   const [cacheImg, setCacheImg] = useState<Record<string, HTMLImageElement>>({});
   const [qtdDuplicar, setQtdDuplicar] = useState(5);
 
-  // Modelos salvos (persistentes no localStorage)
   const [modelosSalvos, setModelosSalvos] = useState<ModeloSalvo[]>([]);
   const [modeloAtivoId, setModeloAtivoId] = useState<string>('');
   const [nomeModelo, setNomeModelo] = useState('');
@@ -63,9 +73,9 @@ export function CriadorEtiquetas30({
   const [mostrarModelos, setMostrarModelos] = useState(false);
 
   const inputImgRef = useRef<HTMLInputElement | null>(null);
-  const inputMultiImgRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const previewGrandeRef = useRef<HTMLCanvasElement | null>(null);
+  const arrastoRef = useRef<{ x: number; y: number; baseX: number; baseY: number } | null>(null);
 
   const totalVagas = Math.max(1, config.colunas * config.linhas);
   const principal = Math.min(selecionadas[0] ?? 0, totalVagas - 1);
@@ -73,7 +83,6 @@ export function CriadorEtiquetas30({
 
   useEffect(() => { setModelosSalvos(listarModelosSalvos()); }, []);
 
-  // Ajusta quantidade de vagas quando muda o modelo/linhas/colunas
   useEffect(() => {
     setItens((prev) => {
       if (prev.length === totalVagas) return prev;
@@ -83,13 +92,11 @@ export function CriadorEtiquetas30({
     setSelecionadas((prev) => prev.filter((i) => i < totalVagas).length ? prev.filter((i) => i < totalVagas) : [0]);
   }, [totalVagas]);
 
-  // Sincroniza JSON (com debounce leve para não travar ao digitar)
   useEffect(() => {
     const t = window.setTimeout(() => onChangeJson(JSON.stringify({ config, itens })), 120);
     return () => window.clearTimeout(t);
   }, [config, itens, onChangeJson]);
 
-  // Cache de imagens
   const urlsUnicas = useMemo(() => Array.from(new Set(itens.map((i) => i.imagemDataUrl).filter(Boolean))), [itens]);
   useEffect(() => {
     for (const url of urlsUnicas) {
@@ -100,13 +107,13 @@ export function CriadorEtiquetas30({
     }
   }, [urlsUnicas, cacheImg]);
 
-  // Prévia grande ao vivo
+  // Prévia ao vivo na proporção exata da etiqueta (1:1 para Pimaco 24 redonda)
   useEffect(() => {
     const canvas = previewGrandeRef.current;
     if (!canvas) return;
     const razao = config.alturaMm / Math.max(1, config.larguraMm);
-    const L = 460;
-    const A = Math.max(110, Math.min(340, Math.round(L * razao)));
+    const L = config.redonda ? 280 : 460;
+    const A = config.redonda ? 280 : Math.max(100, Math.round(L * razao));
     desenharEtiqueta30NoCanvas(canvas, atual, cacheImg[atual.imagemDataUrl] ?? null, L, A, config.redonda);
   }, [atual, cacheImg, config.larguraMm, config.alturaMm, config.redonda]);
 
@@ -125,31 +132,11 @@ export function CriadorEtiquetas30({
     const ini = el.selectionStart ?? texto.length;
     const fim = el.selectionEnd ?? texto.length;
     const sel = texto.slice(ini, fim) || 'texto';
-    const novo = texto.slice(0, ini) + prefixo + sel + sufixo + texto.slice(fim);
-    atualizarSelecionadas({ texto: novo });
+    atualizarSelecionadas({ texto: texto.slice(0, ini) + prefixo + sel + sufixo + texto.slice(fim) });
   };
 
-  const trocarTipoModelo = (tipo: ConfigFolhaEtiqueta['tipo']) => {
+  const trocarTipoModelo = (tipo: TipoPimaco) => {
     setConfig({ ...CONFIGS_PREDEFINIDAS[tipo] });
-  };
-
-  const atualizarConfigPersonalizada = (patch: Partial<ConfigFolhaEtiqueta>) => {
-    setConfig((prev) => {
-      const prox = { ...prev, ...patch };
-      const papel = MEDIDAS_PAPEL_MM[prox.papel];
-      const espacoX = Math.max(0, prox.passoXmm - prox.larguraMm);
-      const espacoY = Math.max(0, prox.passoYmm - prox.alturaMm);
-      if (patch.larguraMm !== undefined) prox.passoXmm = prox.larguraMm + espacoX;
-      if (patch.alturaMm !== undefined) prox.passoYmm = prox.alturaMm + espacoY;
-      // Centraliza automaticamente na folha quando em modo fotos/personalizado
-      if (prox.tipo === 'fotos' || prox.tipo === 'personalizado') {
-        const usadoL = prox.colunas * prox.larguraMm + (prox.colunas - 1) * Math.max(0, prox.passoXmm - prox.larguraMm);
-        const usadoA = prox.linhas * prox.alturaMm + (prox.linhas - 1) * Math.max(0, prox.passoYmm - prox.alturaMm);
-        prox.esquerdaMm = Math.max(0, (papel.largura - usadoL) / 2);
-        prox.topoMm = Math.max(0, (papel.altura - usadoA) / 2);
-      }
-      return prox;
-    });
   };
 
   const lerArquivoImagem = (file: File): Promise<string> =>
@@ -163,25 +150,44 @@ export function CriadorEtiquetas30({
   const aoEscolherImagem = async (file: File | undefined) => {
     if (!file) return;
     const dataUrl = await lerArquivoImagem(file);
+    const semTexto = !(atual.texto ?? '').trim();
     atualizarSelecionadas({
       imagemDataUrl: dataUrl,
       posicaoImagem: atual.posicaoImagem === 'so-texto' ? 'direita' : atual.posicaoImagem,
+      ...(config.redonda && semTexto
+        ? { imagemLarguraPct: 100, imagemAlturaPct: 100, margemImagemPct: 0, imagemDeslocaX: 0, imagemDeslocaY: 0 }
+        : {}),
     });
   };
 
-  const importarVariasFotos = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const urls = await Promise.all(Array.from(files).map(lerArquivoImagem));
-    setItens((prev) => {
-      const copia = [...prev];
-      urls.forEach((url, idx) => {
-        const destino = principal + idx;
-        if (destino < copia.length) {
-          copia[destino] = { ...copia[destino], imagemDataUrl: url, posicaoImagem: 'so-imagem', imagemLarguraPct: 100, imagemAlturaPct: 100, ativa: true };
-        }
-      });
-      return copia;
+  // Arraste direto na prévia para posicionar a imagem exatamente onde quiser
+  const iniciarArrastePreview = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!atual.imagemDataUrl || disabled) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    arrastoRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      baseX: atual.imagemDeslocaX || 0,
+      baseY: atual.imagemDeslocaY || 0,
+    };
+  };
+
+  const moverArrastePreview = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const inicio = arrastoRef.current;
+    const canvas = previewGrandeRef.current;
+    if (!inicio || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dxPct = ((e.clientX - inicio.x) / rect.width) * 100;
+    const dyPct = ((e.clientY - inicio.y) / rect.height) * 100;
+    atualizarSelecionadas({
+      imagemDeslocaX: Math.max(-100, Math.min(100, Math.round(inicio.baseX + dxPct))),
+      imagemDeslocaY: Math.max(-100, Math.min(100, Math.round(inicio.baseY + dyPct))),
     });
+  };
+
+  const encerrarArrastePreview = () => {
+    arrastoRef.current = null;
   };
 
   const salvarModeloAtual = () => {
@@ -223,24 +229,18 @@ export function CriadorEtiquetas30({
 
   return (
     <div className="space-y-4">
-      {/* Barra superior: escolha de modelo + Salvar/Gerenciar modelos persistentes */}
-      <div className="card p-3.5 space-y-3">
+      {/* Barra superior: modelos Pimaco + Salvar/Gerenciar modelos */}
+      <div className="card space-y-3 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted mr-1">Modelo:</span>
-          {([
-            ['6180', 'Pimaco 30 (6180)'],
-            ['6187', 'Pimaco 80 (6187)'],
-            ['6093', 'Pimaco 24 Redonda (6093)'],
-            ['fotos', 'Folha de Fotos'],
-            ['personalizado', 'Personalizado'],
-          ] as const).map(([id, label]) => (
+          <span className="mr-1 text-xs font-semibold text-muted">Modelo:</span>
+          {MODELOS_PIMACO.map(([id, label]) => (
             <button
               key={id}
               type="button"
               disabled={disabled}
               onClick={() => trocarTipoModelo(id)}
               className={cx(
-                'rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
+                'rounded-xl border px-3 py-1.5 text-xs font-medium transition',
                 config.tipo === id ? 'border-brand bg-brand/15 text-ink' : 'border-line text-muted hover:text-ink',
               )}
             >
@@ -254,76 +254,24 @@ export function CriadorEtiquetas30({
               value={nomeModelo}
               onChange={(e) => setNomeModelo(e.target.value)}
               placeholder="Nome do modelo..."
-              className="w-36 rounded-lg border bg-bg/60 px-2.5 py-1 text-xs text-ink outline-none"
+              className="w-36 rounded-xl border bg-bg/70 px-2.5 py-1.5 text-xs text-ink outline-none"
             />
-            <button type="button" disabled={disabled} onClick={salvarModeloAtual} className="btn-primary px-2.5 py-1.5 text-xs">
+            <button type="button" disabled={disabled} onClick={salvarModeloAtual} className="btn-primary px-3 py-1.5 text-xs">
               {avisoModelo ? <><Check className="h-3.5 w-3.5" /> {avisoModelo}</> : <><Save className="h-3.5 w-3.5" /> Salvar Modelo</>}
             </button>
-            <button type="button" onClick={() => setMostrarModelos((v) => !v)} className="btn-ghost px-2.5 py-1.5 text-xs">
+            <button type="button" onClick={() => setMostrarModelos((v) => !v)} className="btn-ghost px-3 py-1.5 text-xs">
               <FolderOpen className="h-3.5 w-3.5" /> Modelos ({modelosSalvos.length})
             </button>
           </div>
         </div>
 
-        {/* Dimensões personalizadas (Folha de Fotos ou Personalizado) */}
-        {(config.tipo === 'fotos' || config.tipo === 'personalizado') && (
-          <div className="grid grid-cols-2 gap-2 border-t border-line pt-2.5 sm:grid-cols-6">
-            <label className="text-[11px] text-muted">
-              Papel
-              <select
-                value={config.papel}
-                onChange={(e) => atualizarConfigPersonalizada({ papel: e.target.value as PapelFolha })}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink"
-              >
-                {Object.entries(MEDIDAS_PAPEL_MM).map(([k, v]) => (
-                  <option key={k} value={k}>{v.nome}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-[11px] text-muted">
-              Colunas
-              <input type="number" min={1} max={10} value={config.colunas}
-                onChange={(e) => atualizarConfigPersonalizada({ colunas: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink" />
-            </label>
-            <label className="text-[11px] text-muted">
-              Linhas
-              <input type="number" min={1} max={25} value={config.linhas}
-                onChange={(e) => atualizarConfigPersonalizada({ linhas: Math.max(1, Math.min(25, Number(e.target.value) || 1)) })}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink" />
-            </label>
-            <label className="text-[11px] text-muted">
-              Largura (mm)
-              <input type="number" min={10} max={290} step={0.5} value={config.larguraMm}
-                onChange={(e) => atualizarConfigPersonalizada({ larguraMm: Math.max(10, Number(e.target.value) || 30) })}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink" />
-            </label>
-            <label className="text-[11px] text-muted">
-              Altura (mm)
-              <input type="number" min={8} max={400} step={0.5} value={config.alturaMm}
-                onChange={(e) => atualizarConfigPersonalizada({ alturaMm: Math.max(8, Number(e.target.value) || 20) })}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink" />
-            </label>
-            <label className="text-[11px] text-muted">
-              Espaço (mm)
-              <input type="number" min={0} max={30} step={0.5} value={Math.round((config.passoXmm - config.larguraMm) * 10) / 10}
-                onChange={(e) => {
-                  const esp = Math.max(0, Number(e.target.value) || 0);
-                  atualizarConfigPersonalizada({ passoXmm: config.larguraMm + esp, passoYmm: config.alturaMm + esp });
-                }}
-                className="mt-0.5 w-full rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink" />
-            </label>
-          </div>
-        )}
-
-        {/* Lista de modelos salvos */}
         {mostrarModelos && (
           <div className="space-y-1.5 border-t border-line pt-2.5">
             {modelosSalvos.length === 0 ? (
               <p className="text-xs text-muted">Nenhum modelo salvo ainda. Digite um nome acima e clique em &quot;Salvar Modelo&quot;.</p>
             ) : (
               modelosSalvos.map((m) => (
-                <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/70 bg-bg/40 px-2.5 py-1.5 text-xs">
+                <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line/70 bg-bg/40 px-3 py-1.5 text-xs">
                   <button type="button" onClick={() => carregarModeloSalvo(m)} className="font-medium hover:text-brand">
                     {m.nome}
                   </button>
@@ -351,17 +299,34 @@ export function CriadorEtiquetas30({
               {selecionadas.length === 1 ? `Etiqueta #${principal + 1}` : `${selecionadas.length} selecionadas`}
               <span className="ml-2 text-xs font-normal text-muted">({config.larguraMm.toFixed(1)} × {config.alturaMm.toFixed(1)} mm)</span>
             </h2>
-            <button type="button" onClick={() => atualizarSelecionadas({ alinhamentoH: 'center', alinhamentoV: 'center' })} className="btn-ghost px-2 py-1 text-xs">
-              <AlignCenter className="h-3.5 w-3.5" /> Centralizar
+            <button type="button" onClick={() => atualizarSelecionadas({ alinhamentoH: 'center', alinhamentoV: 'center' })} className="btn-ghost px-2.5 py-1 text-xs">
+              <AlignCenter className="h-3.5 w-3.5" /> Centralizar texto
             </button>
           </div>
 
-          {/* Prévia ao vivo */}
-          <div className="flex justify-center rounded-xl border border-dashed border-line bg-elevated/70 p-2.5">
-            <canvas ref={previewGrandeRef} className="max-h-44 w-auto max-w-full rounded border border-line/60 shadow-sm" />
+          {/* Prévia ao vivo com arraste direto da imagem */}
+          <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-line bg-elevated/60 p-3">
+            <canvas
+              ref={previewGrandeRef}
+              onPointerDown={iniciarArrastePreview}
+              onPointerMove={moverArrastePreview}
+              onPointerUp={encerrarArrastePreview}
+              onPointerCancel={encerrarArrastePreview}
+              className={cx(
+                'max-h-56 w-auto max-w-full border border-line/60 shadow-sm',
+                config.redonda ? 'rounded-full' : 'rounded',
+                atual.imagemDataUrl && 'cursor-grab active:cursor-grabbing',
+              )}
+              title={atual.imagemDataUrl ? 'Arraste para posicionar a imagem exatamente onde quiser' : undefined}
+            />
+            {atual.imagemDataUrl && (
+              <span className="flex items-center gap-1 text-[11px] text-muted">
+                <Move className="h-3 w-3 text-brand" /> Arraste a imagem na prévia ou use os controles abaixo para ajuste fino
+              </span>
+            )}
           </div>
 
-          {/* Texto com Markdown (sem título obrigatório!) */}
+          {/* Texto com Markdown */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1">
               <button type="button" onClick={() => aplicarMarkdown('**')} title="Negrito (**texto**)" className="btn-ghost p-1.5"><Bold className="h-3.5 w-3.5" /></button>
@@ -374,7 +339,7 @@ export function CriadorEtiquetas30({
                 aria-label="Tipo de fonte"
                 value={atual.familiaFonte}
                 onChange={(e) => atualizarSelecionadas({ familiaFonte: e.target.value })}
-                className="ml-auto rounded-lg border bg-bg/60 px-2 py-1 text-[11px] text-ink"
+                className="ml-auto rounded-lg border bg-bg/70 px-2 py-1 text-[11px] text-ink"
               >
                 {FONTES.map((f) => <option key={f.label} value={f.valor}>{f.label}</option>)}
               </select>
@@ -386,7 +351,7 @@ export function CriadorEtiquetas30({
               value={atual.texto}
               onChange={(e) => atualizarSelecionadas({ texto: e.target.value })}
               placeholder="Escreva livremente (opcional). Use **negrito**, *itálico*, __sublinhado__, ~~tachado~~, # Título..."
-              className="w-full rounded-xl border bg-bg/60 px-3 py-2 text-sm text-ink outline-none"
+              className="w-full rounded-xl border bg-bg/70 px-3 py-2 text-sm text-ink outline-none"
             />
             <div className="grid grid-cols-4 gap-2 text-[11px] text-muted">
               <label>Texto ({atual.tamanhoFonte}pt)
@@ -406,13 +371,13 @@ export function CriadorEtiquetas30({
               <div className="flex rounded-lg border border-line p-0.5">
                 {([['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as [AlinhamentoH, typeof AlignLeft][]).map(([v, Icon]) => (
                   <button key={v} type="button" onClick={() => atualizarSelecionadas({ alinhamentoH: v })}
-                    className={cx('rounded px-1.5 py-1', atual.alinhamentoH === v ? 'bg-ink text-surface' : 'text-muted')}>
+                    className={cx('rounded px-1.5 py-1', atual.alinhamentoH === v ? 'bg-ink text-bg' : 'text-muted')}>
                     <Icon className="h-3.5 w-3.5" />
                   </button>
                 ))}
               </div>
               <select value={atual.alinhamentoV} onChange={(e) => atualizarSelecionadas({ alinhamentoV: e.target.value as AlinhamentoV })}
-                className="rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink">
+                className="rounded-lg border bg-bg/70 px-2 py-1 text-xs text-ink">
                 <option value="top">Topo</option>
                 <option value="center">Centro</option>
                 <option value="bottom">Base</option>
@@ -423,16 +388,12 @@ export function CriadorEtiquetas30({
             </div>
           </div>
 
-          {/* Imagem (à direita por padrão, totalmente configurável!) */}
-          <div className="space-y-2 border-t border-line pt-2.5">
+          {/* Imagem na etiqueta (com ajuste preciso, zoom até 200% e recorte independente) */}
+          <div className="space-y-2.5 border-t border-line pt-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <input ref={inputImgRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void aoEscolherImagem(e.target.files?.[0]); e.target.value = ''; }} />
-              <input ref={inputMultiImgRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void importarVariasFotos(e.target.files); e.target.value = ''; }} />
               <button type="button" disabled={disabled} onClick={() => inputImgRef.current?.click()} className="btn-ghost px-2.5 py-1.5 text-xs">
                 <ImagePlus className="h-3.5 w-3.5" /> {atual.imagemDataUrl ? 'Trocar imagem' : 'Adicionar imagem'}
-              </button>
-              <button type="button" disabled={disabled} onClick={() => inputMultiImgRef.current?.click()} className="btn-ghost px-2.5 py-1.5 text-xs">
-                <ImagePlus className="h-3.5 w-3.5" /> Várias fotos na folha
               </button>
               {atual.imagemDataUrl && (
                 <button type="button" onClick={() => atualizarSelecionadas({ imagemDataUrl: '' })} className="btn-ghost px-2 py-1 text-xs text-rose-400">
@@ -443,7 +404,7 @@ export function CriadorEtiquetas30({
                 aria-label="Posição da imagem"
                 value={atual.posicaoImagem}
                 onChange={(e) => atualizarSelecionadas({ posicaoImagem: e.target.value as PosicaoImagem })}
-                className="ml-auto rounded-lg border bg-bg/60 px-2 py-1 text-xs text-ink"
+                className="ml-auto rounded-lg border bg-bg/70 px-2 py-1 text-xs text-ink"
               >
                 <option value="direita">Imagem à direita (padrão)</option>
                 <option value="esquerda">Imagem à esquerda</option>
@@ -456,32 +417,76 @@ export function CriadorEtiquetas30({
             </div>
 
             {atual.imagemDataUrl && (
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-muted sm:grid-cols-4">
-                <label>Largura ({atual.imagemLarguraPct}%)
-                  <input type="range" min={15} max={100} value={atual.imagemLarguraPct} onChange={(e) => atualizarSelecionadas({ imagemLarguraPct: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Altura ({atual.imagemAlturaPct}%)
-                  <input type="range" min={15} max={100} value={atual.imagemAlturaPct} onChange={(e) => atualizarSelecionadas({ imagemAlturaPct: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Mover X ({atual.imagemDeslocaX}%)
-                  <input type="range" min={-45} max={45} value={atual.imagemDeslocaX} onChange={(e) => atualizarSelecionadas({ imagemDeslocaX: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Mover Y ({atual.imagemDeslocaY}%)
-                  <input type="range" min={-45} max={45} value={atual.imagemDeslocaY} onChange={(e) => atualizarSelecionadas({ imagemDeslocaY: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Margem ({atual.margemImagemPct}%)
-                  <input type="range" min={0} max={20} value={atual.margemImagemPct} onChange={(e) => atualizarSelecionadas({ margemImagemPct: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Cortar lados ({atual.recorteEsquerda}%)
-                  <input type="range" min={0} max={40} value={atual.recorteEsquerda} onChange={(e) => atualizarSelecionadas({ recorteEsquerda: Number(e.target.value), recorteDireita: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label>Cortar topo/base ({atual.recorteTopo}%)
-                  <input type="range" min={0} max={40} value={atual.recorteTopo} onChange={(e) => atualizarSelecionadas({ recorteTopo: Number(e.target.value), recorteBase: Number(e.target.value) })} className="w-full" />
-                </label>
-                <label className="flex items-center gap-1.5 pt-3 text-xs text-ink">
-                  <input type="checkbox" checked={atual.manterProporcao} onChange={(e) => atualizarSelecionadas({ manterProporcao: e.target.checked })} />
-                  Proporção
-                </label>
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => atualizarSelecionadas({ imagemDeslocaX: 0, imagemDeslocaY: 0 })}
+                    className="btn-ghost px-2 py-1 text-[11px]"
+                  >
+                    <AlignCenter className="h-3 w-3" /> Centralizar imagem
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => atualizarSelecionadas({ imagemLarguraPct: 85, imagemAlturaPct: 85, margemImagemPct: 4, imagemDeslocaX: 0, imagemDeslocaY: 0 })}
+                    className="btn-ghost px-2 py-1 text-[11px]"
+                  >
+                    <Minimize2 className="h-3 w-3" /> Encaixar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => atualizarSelecionadas({ imagemLarguraPct: 125, imagemAlturaPct: 125, margemImagemPct: 0, imagemDeslocaX: 0, imagemDeslocaY: 0 })}
+                    className="btn-ghost px-2 py-1 text-[11px]"
+                  >
+                    <Maximize2 className="h-3 w-3" /> Preencher
+                  </button>
+                  <label className="ml-auto flex items-center gap-1.5 text-xs text-ink">
+                    <input type="checkbox" checked={atual.manterProporcao} onChange={(e) => atualizarSelecionadas({ manterProporcao: e.target.checked })} className="accent-brand" />
+                    Manter proporção
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-muted sm:grid-cols-4">
+                  <label>{atual.manterProporcao ? `Tamanho / Zoom (${atual.imagemLarguraPct}%)` : `Largura (${atual.imagemLarguraPct}%)`}
+                    <input
+                      type="range"
+                      min={10}
+                      max={200}
+                      value={atual.imagemLarguraPct}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        atualizarSelecionadas(atual.manterProporcao ? { imagemLarguraPct: v, imagemAlturaPct: v } : { imagemLarguraPct: v });
+                      }}
+                      className="w-full"
+                    />
+                  </label>
+                  {!atual.manterProporcao && (
+                    <label>Altura ({atual.imagemAlturaPct}%)
+                      <input type="range" min={10} max={200} value={atual.imagemAlturaPct} onChange={(e) => atualizarSelecionadas({ imagemAlturaPct: Number(e.target.value) })} className="w-full" />
+                    </label>
+                  )}
+                  <label>Mover X ({atual.imagemDeslocaX}%)
+                    <input type="range" min={-100} max={100} value={atual.imagemDeslocaX} onChange={(e) => atualizarSelecionadas({ imagemDeslocaX: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Mover Y ({atual.imagemDeslocaY}%)
+                    <input type="range" min={-100} max={100} value={atual.imagemDeslocaY} onChange={(e) => atualizarSelecionadas({ imagemDeslocaY: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Margem ({atual.margemImagemPct}%)
+                    <input type="range" min={0} max={20} value={atual.margemImagemPct} onChange={(e) => atualizarSelecionadas({ margemImagemPct: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Cortar esq. ({atual.recorteEsquerda}%)
+                    <input type="range" min={0} max={45} value={atual.recorteEsquerda} onChange={(e) => atualizarSelecionadas({ recorteEsquerda: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Cortar dir. ({atual.recorteDireita}%)
+                    <input type="range" min={0} max={45} value={atual.recorteDireita} onChange={(e) => atualizarSelecionadas({ recorteDireita: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Cortar topo ({atual.recorteTopo}%)
+                    <input type="range" min={0} max={45} value={atual.recorteTopo} onChange={(e) => atualizarSelecionadas({ recorteTopo: Number(e.target.value) })} className="w-full" />
+                  </label>
+                  <label>Cortar base ({atual.recorteBase}%)
+                    <input type="range" min={0} max={45} value={atual.recorteBase} onChange={(e) => atualizarSelecionadas({ recorteBase: Number(e.target.value) })} className="w-full" />
+                  </label>
+                </div>
               </div>
             )}
           </div>

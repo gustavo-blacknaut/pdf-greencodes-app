@@ -109,31 +109,31 @@ export function OpcoesDeImpressao({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 items-center pt-0.5">
-              <div className="flex items-center gap-2">
-                <label htmlFor="copias" className="text-xs font-medium text-muted shrink-0">Cópias:</label>
+            <div className="space-y-2.5 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="copias" className="text-xs font-medium text-muted shrink-0">Cópias</label>
                 <input
                   id="copias"
                   type="number"
                   min={1}
                   max={99}
-                  className={cx(campo, 'py-1.5 w-20')}
+                  className={cx(campo, 'w-24 py-1.5')}
                   value={opcoes.copias ?? 1}
                   onChange={(e) => onMudar('copias', Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
                 />
               </div>
-              <div className="flex rounded-lg border border-line p-0.5">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-bg/50 p-1">
                 {([
                   ['Colorido', true],
-                  ['P&B', false],
+                  ['Preto e branco', false],
                 ] as const).map(([label, val]) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => onMudar('colorido', val)}
                     className={cx(
-                      'flex-1 rounded-md px-2 py-1 text-xs font-medium transition',
-                      (opcoes.colorido !== false) === val ? 'bg-ink text-bg' : 'text-muted hover:text-ink',
+                      'rounded-lg px-3 py-1.5 text-xs font-medium transition',
+                      (opcoes.colorido !== false) === val ? 'bg-ink text-bg shadow-sm' : 'text-muted hover:text-ink',
                     )}
                   >
                     {label}

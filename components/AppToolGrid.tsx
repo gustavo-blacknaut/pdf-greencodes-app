@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Columns2, HardDrive, Search, X } from 'lucide-react';
+import { ChevronRight, Columns2, Search, X } from 'lucide-react';
 import { CATEGORIES, TOOLS, combina, rotaDaFerramenta, type Tool } from '@/lib/tools';
-import { NOME_DA_EDICAO, NOME_DO_APP } from '@/lib/edicao';
 import { warmEngine } from '@/lib/pdf/lazy';
 import { alvoEditavel } from '@/lib/atalhos';
 import { ToolIcon } from './ToolIcon';
@@ -43,31 +42,13 @@ export function AppToolGrid() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-      {/* Cabeçalho limpo e objetivo */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-              Ferramentas
-            </h1>
-            <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
-              {TOOLS.length}
-            </span>
-          </div>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted sm:text-[13px]">
-            <HardDrive className="h-3.5 w-3.5 shrink-0 text-brand" />
-            <span>
-              {NOME_DO_APP} {NOME_DA_EDICAO} · Processamento 100% local neste computador (funciona com ou sem internet)
-            </span>
-          </p>
-        </div>
-
+      <div className="mb-4 flex items-center justify-end">
         <Link
           href="/app/dividir-tela"
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-xs font-medium text-ink shadow-sm transition hover:border-brand/50 hover:bg-elevated"
         >
           <Columns2 className="h-4 w-4 text-brand" />
-          <span>Dividir Tela (2 ferramentas)</span>
+          <span>Dividir tela</span>
         </Link>
       </div>
 

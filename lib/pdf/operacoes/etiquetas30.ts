@@ -155,10 +155,11 @@ export function desenharEtiqueta30NoCanvas(
     const sw = Math.max(1, imagem.naturalWidth * (1 - rl - rr));
     const sh = Math.max(1, imagem.naturalHeight * (1 - rt - rb));
 
-    const maxW = item.posicaoImagem === 'livre' || item.posicaoImagem === 'so-imagem'
-      ? utilL * (Math.max(10, Math.min(100, item.imagemLarguraPct || 100)) / 100)
-      : imgBox.w;
-    const maxH = imgBox.h * (Math.max(15, Math.min(100, item.imagemAlturaPct || 90)) / 100);
+    const semTextoOuLivre = !temTexto || item.posicaoImagem === 'livre' || item.posicaoImagem === 'so-imagem';
+    const pctL = Math.max(10, Math.min(200, item.imagemLarguraPct || 100)) / 100;
+    const pctA = Math.max(10, Math.min(200, item.imagemAlturaPct || 100)) / 100;
+    const maxW = semTextoOuLivre ? utilL * pctL : imgBox.w;
+    const maxH = semTextoOuLivre ? utilA * pctA : imgBox.h * pctA;
 
     let dw = maxW;
     let dh = maxH;

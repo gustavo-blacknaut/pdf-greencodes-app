@@ -1,6 +1,6 @@
 [package]
 name = "pdf-greencodes"
-version = "6.0.1"
+version = "6.0.2"
 description = "Ferramentas de PDF para grafica"
 authors = ["gustavo-blacknaut"]
 edition = "2021"

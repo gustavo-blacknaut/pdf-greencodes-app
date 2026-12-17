@@ -144,6 +144,7 @@ export const CODIGOS: Tool[] = [
         label: 'Chave PIX',
         default: '',
         placeholder: 'email, CPF, CNPJ, telefone ou chave aleatória',
+        help: 'Se for telefone (não for um CPF válido), o +55 é adicionado automaticamente.',
         showIf: { key: 'tipo', equals: 'pix' },
       },
       {
