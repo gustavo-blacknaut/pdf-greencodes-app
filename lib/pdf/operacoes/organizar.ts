@@ -393,10 +393,14 @@ export async function applyPlan(ctx: RunContext): Promise<RunResult> {
  */
 export const GRADES: Record<number, { colunas: number; linhas: number; deitada: boolean }> = {
   2: { colunas: 2, linhas: 1, deitada: true },
+  3: { colunas: 3, linhas: 1, deitada: true },
   4: { colunas: 2, linhas: 2, deitada: false },
+  5: { colunas: 3, linhas: 2, deitada: true },
   6: { colunas: 2, linhas: 3, deitada: false },
+  7: { colunas: 4, linhas: 2, deitada: true },
   8: { colunas: 2, linhas: 4, deitada: false },
   9: { colunas: 3, linhas: 3, deitada: false },
+  10: { colunas: 2, linhas: 5, deitada: false },
   12: { colunas: 3, linhas: 4, deitada: false },
   16: { colunas: 4, linhas: 4, deitada: false },
 };

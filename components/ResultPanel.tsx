@@ -10,7 +10,9 @@ import {
   FolderOpen,
   HardDrive,
   Info,
+  Pencil,
   Printer,
+  RefreshCw,
   RotateCcw,
   Timer,
   Trash2,
@@ -33,6 +35,7 @@ export function ResultPanel({
   result,
   elapsedMs,
   operacao = null,
+  onEdit,
   onReset,
 }: {
   entryId: string;
@@ -40,8 +43,11 @@ export function ResultPanel({
   elapsedMs: number;
   /** A operação que gerou o resultado: o convite do site só promete velocidade onde foi medida. */
   operacao?: OperationId | null;
+  /** Volta ao formulário mantendo os dados preenchidos (útil para atualizar código, QR, boleto ou opções). */
+  onEdit?: () => void;
   onReset: () => void;
 }) {
+  const ehCodigo = operacao === 'qr-code' || operacao === 'barcode' || operacao === 'read-boleto' || operacao === 'boleto-pdf';
   const router = useRouter();
   const [, force] = useState(0);
   const [remaining, setRemaining] = useState(() => {
@@ -459,8 +465,14 @@ export function ResultPanel({
                   ? 'Baixar de novo'
                   : 'Baixar'}
           </button>
+          {onEdit && (
+            <button type="button" onClick={onEdit} className="btn-ghost">
+              {ehCodigo ? <RefreshCw className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+              {ehCodigo ? 'Atualizar código' : 'Editar opções'}
+            </button>
+          )}
           <button type="button" onClick={onReset} className="btn-ghost">
-            <RotateCcw className="h-4 w-4" /> Novo arquivo
+            <RotateCcw className="h-4 w-4" /> {ehCodigo ? 'Limpar e novo' : 'Novo arquivo'}
           </button>
           {noApp ? (
             <label className="btn ml-auto cursor-pointer select-none text-muted has-[:checked]:text-brand">

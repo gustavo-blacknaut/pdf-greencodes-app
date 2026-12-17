@@ -68,6 +68,7 @@ export function PageBoard({
   const [pages, setPages] = useState<Page[]>(() => paginasDe(files));
   const [marked, setMarked] = useState<Set<string>>(() => new Set());
   const [loaded, setLoaded] = useState(0);
+  const [miniaturasConcluidas, setMiniaturasConcluidas] = useState(false);
   const [falhaMiniaturas, setFalhaMiniaturas] = useState(false);
   const [angulo, setAngulo] = useState(90);
 
@@ -78,34 +79,30 @@ export function PageBoard({
     setPages(paginasDe(files));
     setMarked(new Set());
     setLoaded(0);
+    setMiniaturasConcluidas(false);
     setFalhaMiniaturas(false);
 
-    /*
-     * As miniaturas de cada arquivo, um depois do outro.
-     *
-     * Em sequência e não em paralelo: cada desenho segura a página inteira
-     * na memória, e três PDFs grandes ao mesmo tempo derrubam a aba na
-     * máquina fraca da loja.
-     */
     void (async () => {
-      for (let f = 0; f < files.length; f += 1) {
-        if (token.cancelled) return;
-        try {
-          await renderPageThumbnails(
-            files[f].bytes,
-            (index, dataUrl) => {
-              setPages((atual) =>
-                atual.map((page) => (page.f === f && page.index === index ? { ...page, thumb: dataUrl } : page)),
-              );
-              setLoaded((n) => n + 1);
-            },
-            token,
-          );
-        } catch {
-          // A grade continua utilizável pelos números, mas quem está olhando
-          // precisa saber por que as miniaturas nunca apareceram.
-          if (!token.cancelled) setFalhaMiniaturas(true);
+      try {
+        for (let f = 0; f < files.length; f += 1) {
+          if (token.cancelled) return;
+          try {
+            await renderPageThumbnails(
+              files[f].bytes,
+              (index, dataUrl) => {
+                setPages((atual) =>
+                  atual.map((page) => (page.f === f && page.index === index ? { ...page, thumb: dataUrl } : page)),
+                );
+                setLoaded((n) => n + 1);
+              },
+              token,
+            );
+          } catch {
+            if (!token.cancelled) setFalhaMiniaturas(true);
+          }
         }
+      } finally {
+        if (!token.cancelled) setMiniaturasConcluidas(true);
       }
     })();
 
@@ -231,7 +228,7 @@ export function PageBoard({
             {status}
             {falhaMiniaturas
               ? ' · não foi possível desenhar as miniaturas deste PDF'
-              : loaded < comMiniatura
+              : !miniaturasConcluidas && loaded < comMiniatura
                 ? ' · carregando miniaturas...'
                 : total > comMiniatura
                   ? ` · miniaturas nas ${comMiniatura} primeiras páginas`
@@ -363,7 +360,7 @@ export function PageBoard({
                     className="max-h-full max-w-full object-contain transition-transform duration-200"
                     style={{ transform: `rotate(${page.rotate}deg)` }}
                   />
-                ) : falhaMiniaturas || position >= comMiniatura ? (
+                ) : falhaMiniaturas || miniaturasConcluidas || position >= comMiniatura ? (
                   <span className="text-lg font-semibold tabular-nums text-slate-400">{page.index + 1}</span>
                 ) : (
                   <Loader2 className="h-4 w-4 animate-spin text-muted" />

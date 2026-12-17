@@ -42,12 +42,17 @@ fn comparar_versoes(atual: &str, remota: &str) -> bool {
 /// Consulta a ultima release no GitHub somente quando solicitado pelo usuario.
 pub fn verificar(app: &AppHandle) -> Result<Value, String> {
     let atual = app.package_info().version.to_string();
+    let filtro_asset = if cfg!(feature = "opus") {
+        "$_.name -eq 'PDF.GreenCodes-6.0-OPUS-Setup.exe' -or $_.name -eq 'OPUS-Setup.exe'"
+    } else {
+        "$_.name -eq 'PDF.GreenCodes-Setup.exe'"
+    };
     let script = format!(
         "$ProgressPreference='SilentlyContinue'; \
          $r = Invoke-RestMethod -Uri '{}' -Headers @{{'User-Agent'='PDF.GreenCodes'}} -TimeoutSec 12; \
-         $asset = $r.assets | Where-Object {{ $_.name -eq 'PDF.GreenCodes-Setup.exe' }} | Select-Object -First 1; \
+         $asset = $r.assets | Where-Object {{ {} }} | Select-Object -First 1; \
          @{{ tag = $r.tag_name; nome = $r.name; url = $r.html_url; download = if($asset){{$asset.browser_download_url}}else{{$r.html_url}} }} | ConvertTo-Json -Compress",
-        API_ULTIMA_RELEASE
+        API_ULTIMA_RELEASE, filtro_asset
     );
 
     let mut cmd = Command::new("powershell.exe");
@@ -82,8 +87,8 @@ pub fn verificar(app: &AppHandle) -> Result<Value, String> {
     }))
 }
 
-/// Baixa o instalador da nova versao na pasta temporaria e inicia o setup.
-pub fn baixar_e_instalar(url: &str) -> Result<Value, String> {
+/// Baixa o instalador da nova versao na pasta temporaria, inicia o setup e encerra esta instancia.
+pub fn baixar_e_instalar(app: &AppHandle, url: &str) -> Result<Value, String> {
     if !url.starts_with("https://github.com/gustavo-blacknaut/pdf-greencodes-app/") {
         return Err("Endereço de atualização inválido.".into());
     }
@@ -110,6 +115,12 @@ pub fn baixar_e_instalar(url: &str) -> Result<Value, String> {
 
     tauri_plugin_opener::open_path(&destino, None::<&str>)
         .map_err(|e| format!("Baixado, mas não consegui abrir o instalador: {e}"))?;
+
+    let alca = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        alca.exit(0);
+    });
 
     Ok(json!({ "ok": true, "caminho": destino.to_string_lossy() }))
 }

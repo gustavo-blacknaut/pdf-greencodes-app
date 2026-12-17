@@ -205,9 +205,19 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
     (incoming: File[]) => {
       setError(null);
       setSugerirApp(false);
+      const marcadores = marcadoresRef.current;
+      const limparPendentes = (arquivos: File[]) => {
+        const ids = new Set(arquivos.map((f) => marcadores.get(f.name)).filter(Boolean));
+        for (const f of arquivos) marcadores.delete(f.name);
+        if (ids.size) setItems((atuais) => atuais.filter((i) => !ids.has(i.id)));
+      };
+
       const { aceitos: accepted, recusa } = filtrarAceitos(tool, incoming);
       if (recusa) setError(recusa);
-      if (!accepted.length) return;
+      if (!accepted.length) {
+        limparPendentes(incoming);
+        return;
+      }
 
       try {
         validarFila(
@@ -215,16 +225,17 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
           tool.multiple ? items : [],
         );
       } catch (e) {
+        limparPendentes(incoming);
         setError(e instanceof Error ? e.message : 'Arquivo recusado.');
         setSugerirApp(e instanceof ArquivoRejeitado && e.sugereAplicativo);
         return;
       }
 
-      // O marcador criado em mostrarEscolhidos já está na tela com este nome.
-      // Reaproveitar o id dele evita o arquivo aparecer duas vezes.
-      const marcadores = marcadoresRef.current;
+      const escolhidos = tool.multiple ? accepted : accepted.slice(0, 1);
+      const rejeitados = incoming.filter((f) => !escolhidos.includes(f));
+      if (rejeitados.length) limparPendentes(rejeitados);
 
-      const batch = (tool.multiple ? accepted : accepted.slice(0, 1)).map((file) => ({
+      const batch = escolhidos.map((file) => ({
         file,
         item: {
           id: marcadores.get(file.name) ?? nextId(),
@@ -621,13 +632,11 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
           result={result.data}
           elapsedMs={result.elapsed}
           operacao={tool.operation}
+          onEdit={() => setPhase('idle')}
           onReset={reset}
         />
       ) : items.length === 0 && !tool.semArquivo ? (
         <div className="space-y-4">
-          {/* Sem isto, o arquivo recusado antes de entrar na fila sumia sem
-              mensagem: o erro só era desenhado no painel de opções, que ainda
-              não existe enquanto a tela é só a área de soltar. */}
           {error && <ErroDaFerramenta erro={error} sugerirApp={sugerirApp} />}
           <Dropzone
             accept={tool.accept}
@@ -640,58 +649,49 @@ export function ToolWorkspace({ tool }: { tool: Tool }) {
             preferirCaminho={tool.operation === 'merge' || tool.operation === 'interleave'}
           />
         </div>
-      ) : tool.editor ? (
-        ready[0]?.data ? (
-          <div className="space-y-4">
-            <PdfEditor
-              file={ready[0].data}
-              focoAssinatura={tool.editor === 'assinatura'}
-              onElementosChange={handleElementosChange}
-            />
-            <div className="card space-y-4 p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <p className="text-xs leading-relaxed text-muted">
-                  Nada é aplicado no arquivo enquanto você edita. Só ao salvar.
-                </p>
-                <button type="button" onClick={reset} className="btn-ghost ml-auto shrink-0 px-3 py-2 text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Trocar arquivo
-                </button>
-              </div>
-              {actionBlock}
+      ) : (tool.editor || tool.board) && !ready[0]?.data && busy ? (
+        <div className="card flex items-center justify-center gap-2.5 p-10 text-sm text-muted">
+          <Loader2 className="h-4 w-4 animate-spin text-brand" />
+          Lendo o documento...
+        </div>
+      ) : tool.editor && ready[0]?.data ? (
+        <div className="space-y-4">
+          <PdfEditor
+            file={ready[0].data}
+            focoAssinatura={tool.editor === 'assinatura'}
+            onElementosChange={handleElementosChange}
+          />
+          <div className="card space-y-4 p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <p className="text-xs leading-relaxed text-muted">
+                Nada é aplicado no arquivo enquanto você edita. Só ao salvar.
+              </p>
+              <button type="button" onClick={reset} className="btn-ghost ml-auto shrink-0 px-3 py-2 text-xs">
+                <Plus className="h-3.5 w-3.5" /> Trocar arquivo
+              </button>
             </div>
+            {actionBlock}
           </div>
-        ) : (
-          <div className="card flex items-center justify-center gap-2.5 p-10 text-sm text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {items[0]?.error ?? 'Lendo o documento...'}
-          </div>
-        )
-      ) : tool.board ? (
-        ready[0]?.data ? (
-          <div className="space-y-4">
-            <input {...seletor.inputProps} />
-            <PageBoard
-              files={ready.map((item) => item.data!)}
-              mode={tool.board}
-              onPlanChange={handlePlanChange}
-              onPedirArquivos={tool.multiple ? () => void seletor.abrir() : undefined}
-            />
-            <div className="card space-y-4 p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <p className="text-xs leading-relaxed text-muted">{BOARD_HINTS[tool.board]}</p>
-                <button type="button" onClick={reset} className="btn-ghost ml-auto shrink-0 px-3 py-2 text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Trocar arquivo
-                </button>
-              </div>
-              {actionBlock}
+        </div>
+      ) : tool.board && ready[0]?.data ? (
+        <div className="space-y-4">
+          <input {...seletor.inputProps} />
+          <PageBoard
+            files={ready.map((item) => item.data!)}
+            mode={tool.board}
+            onPlanChange={handlePlanChange}
+            onPedirArquivos={tool.multiple ? () => void seletor.abrir() : undefined}
+          />
+          <div className="card space-y-4 p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <p className="text-xs leading-relaxed text-muted">{BOARD_HINTS[tool.board]}</p>
+              <button type="button" onClick={reset} className="btn-ghost ml-auto shrink-0 px-3 py-2 text-xs">
+                <Plus className="h-3.5 w-3.5" /> Trocar arquivo
+              </button>
             </div>
+            {actionBlock}
           </div>
-        ) : (
-          <div className="card flex items-center justify-center gap-2.5 p-10 text-sm text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {items[0]?.error ?? 'Lendo o documento...'}
-          </div>
-        )
+        </div>
       ) : (
         <div
           className={cx(

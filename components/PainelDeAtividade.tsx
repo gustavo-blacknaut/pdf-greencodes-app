@@ -133,8 +133,10 @@ export function PainelDeAtividade() {
         type="button"
         onClick={() => setAberto(true)}
         className={cx(
-          'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
-          rodando.length ? 'border-brand/50 text-brand' : 'border-line text-muted hover:text-ink',
+          'inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition',
+          rodando.length
+            ? 'border-brand/50 bg-brand/10 text-brand'
+            : 'border-line bg-elevated/50 text-muted hover:bg-elevated hover:text-ink',
         )}
         title="O que o programa está fazendo"
       >

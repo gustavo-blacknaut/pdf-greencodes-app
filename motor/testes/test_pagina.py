@@ -54,9 +54,15 @@ class TestVariasPorFolha:
         resultado = rodar("varias-por-folha", [criar_pdf(paginas=5)], {"porFolha": 4}, saida=destino)
         assert resultado["paginas"] == 2  # 4 + 1, a segunda folha semi-vazia
 
+    @pytest.mark.parametrize("qtd", [3, 5, 7, 10])
+    def test_grades_3_5_7_10_por_folha(self, criar_pdf, rodar, tmp_path, qtd):
+        destino = str(tmp_path / f"{qtd}-em-1.pdf")
+        resultado = rodar("varias-por-folha", [criar_pdf(paginas=qtd + 1)], {"porFolha": qtd}, saida=destino)
+        assert resultado["paginas"] == 2
+
     def test_quantidade_invalida_reclama(self, criar_pdf, rodar):
         with pytest.raises(ErroDoUsuario, match="não sei montar"):
-            rodar("varias-por-folha", [criar_pdf(paginas=2)], {"porFolha": 5})
+            rodar("varias-por-folha", [criar_pdf(paginas=2)], {"porFolha": 11})
 
     def test_conteudo_continua_texto(self, criar_pdf, rodar, tmp_path):
         """Show_pdf_page não rasteriza: diferente das operações de cor, o

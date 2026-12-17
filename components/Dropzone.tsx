@@ -113,8 +113,10 @@ export function Dropzone({
   return (
     <div
       className={cx(
-        'relative rounded-2xl border-2 border-dashed transition-all duration-300',
-        dragging ? 'scale-[1.01] border-brand bg-brand/10' : 'border-line hover:border-brand/50 hover:bg-elevated/50',
+        'relative rounded-2xl border-2 border-dashed bg-surface/60 transition-all duration-200',
+        dragging
+          ? 'scale-[1.005] border-brand bg-brand/10 shadow-lg'
+          : 'border-line hover:border-brand/50 hover:bg-surface',
         compact ? 'p-5' : 'p-10 sm:p-14',
       )}
     >
@@ -147,15 +149,15 @@ export function Dropzone({
         </span>
 
         {!compact && (
-          <span className="btn-ghost mt-5 px-4 py-2">
-            <FolderOpen className="h-4 w-4" /> Abrir arquivo{multiple ? 's' : ''}
+          <span className="btn-primary mt-5 px-5 py-2.5 text-sm">
+            <FolderOpen className="h-4 w-4" /> Selecionar arquivo{multiple ? 's' : ''}
           </span>
         )}
 
         {!compact && (
-          <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] text-muted">
-            <CloudOff className="h-3.5 w-3.5" />
-            Nada é enviado. O processamento acontece nesta aba
+          <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-elevated/60 px-3 py-1 text-[12px] text-muted">
+            <CloudOff className="h-3.5 w-3.5 text-brand" />
+            {noApp ? 'Processamento 100% local neste computador' : 'Nada é enviado. O processamento acontece localmente'}
           </span>
         )}
       </button>

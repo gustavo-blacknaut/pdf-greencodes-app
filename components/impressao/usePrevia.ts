@@ -55,7 +55,10 @@ export function usePrevia({
     setArteMm(null);
     setErro(null);
     prontoRef.current = false;
-    if (!blob) return;
+    if (!blob) {
+      setRenderizando(false);
+      return;
+    }
 
     void (async () => {
       try {

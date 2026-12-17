@@ -65,10 +65,14 @@ describe('várias por folha', () => {
   const casos: [number, number, boolean][] = [
     // [por folha, folhas esperadas para 24 páginas, deitada]
     [2, 12, true],
+    [3, 8, true],
     [4, 6, false],
+    [5, 5, true],
     [6, 4, false],
+    [7, 4, true],
     [8, 3, false],
     [9, 3, false],
+    [10, 3, false],
     [12, 2, false],
     [16, 2, false],
   ];
@@ -83,7 +87,7 @@ describe('várias por folha', () => {
   }
 
   it('quantidade fora da lista cai em 2, em vez de quebrar', async () => {
-    const r = await runOperation('n-up', ctx(await pdfDe(4), 7));
+    const r = await runOperation('n-up', ctx(await pdfDe(4), 11));
     expect((await medir(r.files[0].blob)).folhas).toBe(2);
   });
 });

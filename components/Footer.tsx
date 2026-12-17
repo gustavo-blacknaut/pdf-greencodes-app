@@ -1,13 +1,19 @@
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { CATEGORIES, TOOLS, TOOLS_DO_SITE, rotaDaFerramenta } from '@/lib/tools';
+import { VERSAO_EXIBICAO } from '@/lib/edicao';
 
 export function Footer() {
   return (
     <footer className="mt-24 border-t">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.2fr_2fr]">
         <div>
-          <p className="text-lg font-semibold tracking-tight">PDF.GreenCodes</p>
+          <p className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <span>PDF.GreenCodes</span>
+            <span className="rounded-md border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-xs font-semibold text-brand">
+              {VERSAO_EXIBICAO}
+            </span>
+          </p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
             Ferramentas de PDF que rodam dentro do navegador. Sem upload, sem fila e sem conta. O resultado sai da
             memória assim que o download termina.

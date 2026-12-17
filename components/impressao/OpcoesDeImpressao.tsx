@@ -277,15 +277,24 @@ export function OpcoesDeImpressao({
                 id="porFolha"
                 className={campo}
                 value={String(porFolha)}
-                onChange={(e) => onPorFolha(Number(e.target.value))}
+                onChange={(e) => {
+                  const qtd = Number(e.target.value);
+                  onPorFolha(qtd);
+                  if (qtd <= 1) setAbaTamanho('tamanho');
+                }}
               >
+                <option value="1">1 — uma por folha</option>
                 <option value="2">2 — duas por folha (A5 em A4)</option>
-                <option value="4">4 — grade 2 × 2</option>
-                <option value="6">6 — grade 2 × 3</option>
-                <option value="8">8 — grade 2 × 4</option>
-                <option value="9">9 — grade 3 × 3</option>
-                <option value="12">12 — grade 3 × 4</option>
-                <option value="16">16 — grade 4 × 4</option>
+                <option value="3">3 — três por folha (grade 3 × 1)</option>
+                <option value="4">4 — quatro por folha (grade 2 × 2)</option>
+                <option value="5">5 — cinco por folha (grade 3 × 2)</option>
+                <option value="6">6 — seis por folha (grade 2 × 3)</option>
+                <option value="7">7 — sete por folha (grade 4 × 2)</option>
+                <option value="8">8 — oito por folha (grade 2 × 4)</option>
+                <option value="9">9 — nove por folha (grade 3 × 3)</option>
+                <option value="10">10 — dez por folha (grade 2 × 5)</option>
+                <option value="12">12 — doze por folha (grade 3 × 4)</option>
+                <option value="16">16 — dezesseis por folha (grade 4 × 4)</option>
               </select>
               {montando && <p className="text-[11px] text-muted">Montando a prévia...</p>}
             </div>
@@ -415,9 +424,11 @@ export function OpcoesDeImpressao({
                     onChange={(e) => onLote(Number(e.target.value))}
                   >
                     <option value="0">Inteiro</option>
+                    <option value="1">1 por vez</option>
                     <option value="5">5 páginas</option>
                     <option value="10">10 páginas</option>
                     <option value="25">25 páginas</option>
+                    <option value="50">50 páginas</option>
                   </select>
                 </label>
               </div>

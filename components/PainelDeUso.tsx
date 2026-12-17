@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, FileStack, HardDrive, Layers, Printer, RotateCcw, ShieldCheck, Sheet, Wrench } from 'lucide-react';
+import { FileStack, HardDrive, Layers, Printer, RotateCcw, ShieldCheck, Sheet, Wrench } from 'lucide-react';
 import { lerUso, zerarUso, type Uso } from '@/lib/desktop';
 import { getTool } from '@/lib/tools';
 import { formatBytes } from '@/lib/utils';
@@ -42,12 +41,8 @@ export function PainelDeUso() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 pb-12 pt-5">
-      <Link href="/app" className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink">
-        <ArrowLeft className="h-4 w-4" /> Ferramentas
-      </Link>
-
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-5xl px-5 pb-12 pt-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Seu uso</h1>
           <p className="mt-1.5 text-sm text-muted">

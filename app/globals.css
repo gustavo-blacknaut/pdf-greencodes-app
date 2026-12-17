@@ -1,10 +1,8 @@
 @import 'tailwindcss';
 
 /*
- * Tailwind v4 é configurado no próprio CSS: não existe mais tailwind.config.
- *
- * A casa só tem um tema, o escuro, então as cores entram direto em "@theme
- * inline" apontando para variáveis fixas no :root. Não existe alternância.
+ * Sistema visual moderno (Obsidian + Emerald Studio) para o PDF.GreenCodes 6.0.
+ * Contraste alto, superfícies neutras limpas, profundidade sutil e controles consistentes.
  */
 
 @theme inline {
@@ -19,16 +17,16 @@
 
   --font-sans: var(--font-sans-stack);
 
-  --radius-xl: 0.9rem;
-  --radius-2xl: 1.25rem;
+  --radius-xl: 0.85rem;
+  --radius-2xl: 1.15rem;
 
-  --animate-fade-up: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -37,16 +35,18 @@
 }
 
 :root {
-  --font-sans-stack: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --bg: 7 15 11;
-  --surface: 14 25 19;
-  --elevated: 21 35 27;
-  --line: 36 57 44;
-  --ink: 231 243 235;
-  --muted: 133 158 143;
-  --brand: 52 211 153;
-  --brand2: 163 230 53;
-  --glow: 52 211 153;
+  color-scheme: dark;
+  --font-sans-stack: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --bg: 9 11 16;
+  --surface: 16 19 26;
+  --elevated: 24 28 38;
+  --line: 38 44 58;
+  --ink: 243 245 249;
+  --muted: 148 158 178;
+  --brand: 16 185 129;
+  --brand2: 52 211 153;
+  --brand-hover: 5 150 105;
+  --glow: 16 185 129;
 }
 
 * {
@@ -64,7 +64,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Aurora de fundo: puramente decorativa, não intercepta cliques. */
+select option {
+  background-color: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+
+.app-shell {
+  background-image: radial-gradient(ellipse 85% 42% at 50% -15%, rgb(var(--brand) / 0.08), transparent);
+}
+
+/* Aurora sutil para as páginas do site */
 .aurora {
   position: fixed;
   inset: 0;
@@ -77,73 +86,66 @@ body {
 .aurora::after {
   content: '';
   position: absolute;
-  width: 46rem;
-  height: 46rem;
+  width: 44rem;
+  height: 44rem;
   border-radius: 9999px;
-  filter: blur(120px);
-  opacity: 0.22;
+  filter: blur(130px);
 }
 
 .aurora::before {
-  top: -18rem;
+  top: -20rem;
   left: -10rem;
   background: rgb(var(--brand));
-  opacity: 0.28;
+  opacity: 0.16;
 }
 
 .aurora::after {
-  top: -12rem;
+  top: -14rem;
   right: -14rem;
-  background: rgb(var(--brand2));
-  opacity: 0.14;
+  background: rgb(56 189 248);
+  opacity: 0.10;
 }
 
 @layer components {
-  /* Fundo opaco de propósito: backdrop-filter em dezenas de cards empilhados
-     rende caixas em branco em rasterização por software e em GPUs antigas. */
   .card {
     @apply relative rounded-2xl border bg-surface;
     box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.04),
-      0 8px 24px -16px rgb(0 0 0 / 0.25);
+      0 1px 2px rgb(0 0 0 / 0.24),
+      0 10px 28px -16px rgb(0 0 0 / 0.42),
+      inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
 
-  /* Fio de luz na borda de cima. É o que dá relevo no escuro sem usar sombra
-     pesada, que no fundo quase preto vira só um borrão. */
-  .card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding-top: 1px;
-    background: linear-gradient(to bottom, rgb(255 255 255 / 0.07), transparent 40%);
-    pointer-events: none;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-  }
-
-  /* Os três variantes compartilham a base pelo seletor, e não por `@apply btn`:
-     no v4 o `@apply` de classe própria é frágil. */
   .btn,
   .btn-primary,
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium
-           transition-all duration-200 disabled:pointer-events-none disabled:opacity-45;
+           transition-all duration-150 disabled:pointer-events-none disabled:opacity-45;
   }
 
   .btn-primary {
-    @apply text-white shadow-lg;
-    background-image: linear-gradient(120deg, rgb(var(--brand)), rgb(var(--brand2)));
-    box-shadow: 0 10px 30px -12px rgb(var(--glow) / 0.85);
+    @apply font-semibold text-white;
+    background-color: rgb(var(--brand));
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.28),
+      0 8px 20px -10px rgb(var(--glow) / 0.65),
+      inset 0 1px 0 rgb(255 255 255 / 0.18);
   }
 
   .btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 16px 38px -12px rgb(var(--glow) / 0.95);
+    background-color: rgb(var(--brand-hover));
+    transform: translateY(-0.5px);
+    box-shadow:
+      0 2px 4px rgb(0 0 0 / 0.32),
+      0 12px 24px -10px rgb(var(--glow) / 0.75),
+      inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(0);
   }
 
   .btn-ghost {
-    @apply border bg-surface text-ink hover:bg-elevated;
+    @apply border border-line bg-elevated/60 text-ink hover:border-muted/40 hover:bg-elevated;
   }
 
   .field-label {
@@ -151,8 +153,8 @@ body {
   }
 
   .input {
-    @apply w-full rounded-xl border bg-bg/60 px-3.5 py-2.5 text-sm text-ink outline-none
-           transition placeholder:text-muted/70;
+    @apply w-full rounded-xl border border-line bg-bg/80 px-3.5 py-2.5 text-sm text-ink outline-none
+           transition placeholder:text-muted/65;
   }
 
   .input:focus {
@@ -161,43 +163,21 @@ body {
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-muted;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted;
   }
 }
 
-/*
- * Aplicativo de desktop: uma cor só.
- *
- * No site o degradê e o brilho ajudam a vender. Numa ferramenta que a pessoa
- * abre dez vezes por dia eles só cansam, então aqui o botão é chapado e o
- * relevo dos cards sai de cena.
- */
-.app-shell .btn-primary {
-  background-image: none;
-  background-color: rgb(var(--brand));
-  color: rgb(var(--bg));
-  box-shadow: none;
-}
-
-.app-shell .btn-primary:hover:not(:disabled) {
-  transform: none;
-  background-color: rgb(var(--brand2));
-  box-shadow: none;
-}
-
 .app-shell .card {
-  box-shadow: none;
-}
-
-.app-shell .card::before {
-  display: none;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
+  height: 5px;
   border-radius: 9999px;
   background: rgb(var(--line));
   outline: none;
@@ -210,14 +190,14 @@ input[type='range']::-webkit-slider-thumb {
   height: 16px;
   border-radius: 9999px;
   background: rgb(var(--brand));
-  border: 2px solid rgb(var(--surface));
-  box-shadow: 0 2px 8px rgb(var(--glow) / 0.5);
+  border: 2px solid rgb(var(--ink));
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
   cursor: pointer;
   transition: transform 0.15s;
 }
 
 input[type='range']::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.12);
 }
 
 input[type='range']::-moz-range-thumb {
@@ -225,7 +205,7 @@ input[type='range']::-moz-range-thumb {
   height: 14px;
   border-radius: 9999px;
   background: rgb(var(--brand));
-  border: 2px solid rgb(var(--surface));
+  border: 2px solid rgb(var(--ink));
   cursor: pointer;
 }
 
@@ -233,14 +213,12 @@ input[type='range']::-moz-range-thumb {
   background: rgb(var(--brand) / 0.28);
 }
 
-/* Foco visível e consistente para quem navega pelo teclado. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid rgb(var(--brand));
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
 
-/* Barra de rolagem no tom do tema, em vez do cinza padrão do sistema. */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--line)) transparent;
@@ -258,7 +236,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--muted) / 0.6);
+  background: rgb(var(--muted) / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

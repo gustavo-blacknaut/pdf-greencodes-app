@@ -43,6 +43,7 @@ export const ORDEM = [
   'varias-por-folha',
   'marcas-de-corte',
   'cartao-de-visita',
+  'folha-de-fotos',
   'etiquetas',
   'criar-etiquetas-30',
   'escurecer',
@@ -109,7 +110,6 @@ const FERRAMENTAS_REMOVIDAS = new Set([
   'achatar-pdf',
   'numeracao-sequencial',
   'cortar-pdf',
-  'folha-de-fotos',
 ]);
 
 const CATALOGO = [

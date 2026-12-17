@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Download, LayoutGrid, Menu, X } from 'lucide-react';
 import { CATEGORIES, TOOLS_DO_SITE, TOOLS_SO_NO_APLICATIVO, rotaDaFerramenta } from '@/lib/tools';
+import { VERSAO_EXIBICAO } from '@/lib/edicao';
 import { warmEngine } from '@/lib/pdf/lazy';
 import { cx } from '@/lib/utils';
 
@@ -28,8 +29,11 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-128.png" alt="" className="h-8 w-8 shrink-0" />
+          <img src="/logo-128.png" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
           <span className="text-[17px] font-semibold leading-none tracking-tight">PDF.GreenCodes</span>
+          <span className="rounded-md border border-brand/30 bg-brand/10 px-1.5 py-0.5 text-[11px] font-semibold text-brand">
+            {VERSAO_EXIBICAO}
+          </span>
         </Link>
 
         <nav className="ml-auto hidden items-center gap-1 md:flex">

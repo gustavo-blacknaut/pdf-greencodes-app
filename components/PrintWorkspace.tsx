@@ -638,17 +638,19 @@ export function PrintWorkspace() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-12 sm:px-6">
-      <header className={cx('pb-6', noAppPelaRota ? 'pt-5' : 'pt-10')}>
-        <Link href={raiz} className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink">
-          <ArrowLeft className="h-4 w-4" /> Ferramentas
-        </Link>
-        <div className="mt-4 flex items-start gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-line bg-elevated text-brand">
-            <Printer className="h-6 w-6" strokeWidth={1.75} />
+      <header className={cx('pb-6', noAppPelaRota ? 'pt-6' : 'pt-10')}>
+        {!noAppPelaRota && (
+          <Link href={raiz} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink">
+            <ArrowLeft className="h-4 w-4" /> Ferramentas
+          </Link>
+        )}
+        <div className="flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-brand/30 bg-brand/12 text-brand shadow-sm">
+            <Printer className="h-5 w-5" strokeWidth={1.75} />
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Imprimir</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-[15px]">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Imprimir</h1>
+            <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">
               Solte fotos, PDFs, Word, Excel e texto de uma vez. Cada arquivo entra na fila, é convertido aqui mesmo e
               pode ser impresso separado ou unido em um PDF antes de enviar.
             </p>

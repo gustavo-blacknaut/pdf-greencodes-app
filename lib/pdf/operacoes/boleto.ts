@@ -161,7 +161,11 @@ export async function boletoParaImpressao(ctx: RunContext): Promise<RunResult> {
 
   const beneficiario = String(ctx.options.beneficiario ?? '').trim();
   const pagador = String(ctx.options.pagador ?? '').trim();
-  const porFolha = Math.min(3, Math.max(1, Number(ctx.options.porFolha ?? 3)));
+  const porFolha = Math.min(10, Math.max(1, Number(ctx.options.porFolha ?? 3)));
+  const compacto = porFolha > 4;
+  const alturaBarra = mmParaPt(porFolha >= 8 ? 9.5 : porFolha >= 5 ? 11 : 13);
+  const padTopo = mmParaPt(porFolha >= 7 ? 4 : porFolha >= 5 ? 7 : 12);
+  const padBase = mmParaPt(porFolha >= 7 ? 3 : porFolha >= 5 ? 7 : 14);
 
   const doc = await PDFDocument.create();
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
@@ -184,23 +188,29 @@ export async function boletoParaImpressao(ctx: RunContext): Promise<RunResult> {
     topo: number,
     numero: number,
   ) => {
-    let y = topo - mmParaPt(12);
+    let y = topo - padTopo;
+    const tamTitulo = compacto ? 8.5 : 11;
+    const tamTexto = compacto ? 7 : 9;
+    const entrelinha = compacto ? 2 : 4;
 
     const escreve = (texto: string, tamanho: number, negritado = false) => {
       pagina.drawText(texto, { x: margem, y, size: tamanho, font: negritado ? negrito : fonte, color: preto });
-      y -= tamanho + 4;
+      y -= tamanho + entrelinha;
     };
 
-    escreve(formatarLinha(lido.linha), 11, true);
-    y -= 4;
+    escreve(formatarLinha(lido.linha), tamTitulo, true);
+    if (!compacto) y -= 4;
 
-    if (beneficiario) escreve(`Beneficiário: ${beneficiario}`, 9);
-    if (pagador) escreve(`Pagador: ${pagador}`, 9);
+    if (!compacto && beneficiario) escreve(`Beneficiário: ${beneficiario}`, tamTexto);
+    if (!compacto && pagador) escreve(`Pagador: ${pagador}`, tamTexto);
 
     const vencimento = lido.vencimento ? lido.vencimento.split('-').reverse().join('/') : 'não vem no código';
-    escreve(`Vencimento: ${vencimento}    Valor: ${emReaisSeguro(lido.valor)}`, 9);
-    if (lido.banco) escreve(`${lido.banco.codigo} — ${lido.banco.nome}`, 9);
-    if (codigos.length > 1) escreve(`Parcela ${numero} de ${codigos.length}`, 9);
+    const resumoLinha = compacto && lido.banco
+      ? `${lido.banco.codigo} · Venc.: ${vencimento} · Valor: ${emReaisSeguro(lido.valor)}${codigos.length > 1 ? ` · #${numero}/${codigos.length}` : ''}`
+      : `Vencimento: ${vencimento}    Valor: ${emReaisSeguro(lido.valor)}`;
+    escreve(resumoLinha, tamTexto);
+    if (!compacto && lido.banco) escreve(`${lido.banco.codigo} — ${lido.banco.nome}`, tamTexto);
+    if (!compacto && codigos.length > 1) escreve(`Parcela ${numero} de ${codigos.length}`, tamTexto);
 
     // A area de silencio nas laterais e obrigatoria: sem ela o leitor do
     // caixa nao encontra o comeco do codigo.
@@ -208,12 +218,12 @@ export async function boletoParaImpressao(ctx: RunContext): Promise<RunResult> {
     const unidades = tracos.reduce((soma, t) => soma + t.largura, 0);
     const silencio = mmParaPt(10);
     const unidade = (larguraFolha - margem * 2 - silencio * 2) / unidades;
-    const base = topo - alturaTira + mmParaPt(14);
+    const base = topo - alturaTira + padBase;
 
     let x = margem + silencio;
     for (const traco of tracos) {
       const largura = traco.largura * unidade;
-      if (traco.preta) pagina.drawRectangle({ x, y: base, width: largura, height: mmParaPt(13), color: preto });
+      if (traco.preta) pagina.drawRectangle({ x, y: base, width: largura, height: alturaBarra, color: preto });
       x += largura;
     }
 

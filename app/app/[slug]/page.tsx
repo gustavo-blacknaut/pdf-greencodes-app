@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { ToolWorkspace } from '@/components/ToolWorkspace';
 import { getTool, TOOLS } from '@/lib/tools';
 
@@ -22,14 +20,5 @@ export default async function AppToolPage({ params }: Params) {
   const tool = getTool(slug);
   if (!tool) notFound();
 
-  return (
-    <>
-      <div className="mx-auto max-w-6xl px-5 pt-5">
-        <Link href="/app" className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-ink">
-          <ArrowLeft className="h-4 w-4" /> Ferramentas
-        </Link>
-      </div>
-      <ToolWorkspace tool={tool} />
-    </>
-  );
+  return <ToolWorkspace tool={tool} />;
 }

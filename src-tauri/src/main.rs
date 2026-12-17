@@ -153,8 +153,8 @@ async fn verificar_atualizacao(app: AppHandle) -> Result<Value, String> {
 }
 
 #[tauri::command]
-async fn instalar_atualizacao(url: String) -> Result<Value, String> {
-    em_segundo_plano(move || atualizacao::baixar_e_instalar(&url)).await?
+async fn instalar_atualizacao(app: AppHandle, url: String) -> Result<Value, String> {
+    em_segundo_plano(move || atualizacao::baixar_e_instalar(&app, &url)).await?
 }
 
 /* ---------------------------------------------------------------- arquivo */
